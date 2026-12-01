@@ -39,11 +39,10 @@ class ActionPlanDialog extends StatefulWidget {
 
 class _ActionPlanDialogState extends State<ActionPlanDialog> {
   final _formKey = GlobalKey<FormState>();
-  late final TextEditingController _tituloCtrl;
-  late final TextEditingController _situacionCtrl;
-  late final TextEditingController _accionesCtrl;
+  late final TextEditingController _descCtrl;
+  late final TextEditingController _respCtrl;
   late final TextEditingController _fechaCtrl;
-  late final TextEditingController _evidenciaCtrl;
+  late final TextEditingController _comentariosCtrl;
   late double _avance;
   bool _isSaving = false;
 
@@ -51,28 +50,46 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
   void initState() {
     super.initState();
     final p = widget.existingPlan;
-    _tituloCtrl = TextEditingController(
-      text: p?.plan ?? (widget.instance != null ? 'Plan de Acción: ${widget.instance!.nombre}' : ''),
+    final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+    final defaultResp = provider.currentUser?.nombre ?? 'Colaborador';
+
+    _descCtrl = TextEditingController(
+      text: p?.plan ?? (widget.instance != null ? widget.instance!.nombre : ''),
     );
-    _situacionCtrl = TextEditingController(
-      text: p?.descripcionSituacion ?? (widget.instance != null ? widget.instance!.descripcion : ''),
+    _respCtrl = TextEditingController(
+      text: (p?.responsable.isNotEmpty == true) ? p!.responsable : defaultResp,
     );
-    _accionesCtrl = TextEditingController(text: p?.comentarios ?? '');
     _fechaCtrl = TextEditingController(
-      text: p?.fechaCompromiso ?? DateTime.now().add(const Duration(days: 3)).toIso8601String().substring(0, 10),
+      text: (p?.fechaCompromiso.isNotEmpty == true)
+          ? p!.fechaCompromiso
+          : DateTime.now().add(const Duration(days: 3)).toIso8601String().substring(0, 10),
     );
-    _evidenciaCtrl = TextEditingController(text: p?.evidencia ?? '');
-    _avance = p?.porcentajeAvance ?? (widget.isMandatoryForActivity ? 1.0 : 0.5);
+    _comentariosCtrl = TextEditingController(text: p?.comentarios ?? '');
+    _avance = p?.porcentajeAvance ?? (widget.isMandatoryForActivity ? 1.0 : 0.0);
   }
 
   @override
   void dispose() {
-    _tituloCtrl.dispose();
-    _situacionCtrl.dispose();
-    _accionesCtrl.dispose();
+    _descCtrl.dispose();
+    _respCtrl.dispose();
     _fechaCtrl.dispose();
-    _evidenciaCtrl.dispose();
+    _comentariosCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _pickDate() async {
+    final initial = DateTime.tryParse(_fechaCtrl.text.trim()) ?? DateTime.now().add(const Duration(days: 3));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2024),
+      lastDate: DateTime(2030),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _fechaCtrl.text = picked.toIso8601String().substring(0, 10);
+      });
+    }
   }
 
   Future<void> _handleSave() async {
@@ -86,22 +103,23 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
       if (widget.existingPlan != null) {
         await provider.updateProPlanStatus(
           planId: widget.existingPlan!.id!,
-          nuevoEstado: _avance >= 1.0 ? 'Cumplido' : 'En Proceso',
+          nuevoEstado: _avance >= 1.0 ? 'Cumplido' : (_avance > 0 ? 'En Proceso' : 'Pendiente'),
           porcentajeAvance: _avance,
-          evidencia: _evidenciaCtrl.text.trim(),
-          comentarios: _accionesCtrl.text.trim(),
+          comentarios: _comentariosCtrl.text.trim(),
         );
       } else {
         await provider.createProPlan(
           plantId: widget.instance?.plantId ?? user?.plantId ?? 'PL-EXTRUSA',
-          plan: _tituloCtrl.text.trim(),
-          responsable: user?.nombre ?? 'Colaborador',
+          plan: _descCtrl.text.trim(),
+          responsable: _respCtrl.text.trim(),
           area: widget.instance?.area ?? user?.area ?? 'Operaciones',
           fechaCompromiso: _fechaCtrl.text.trim(),
           activityInstanceId: widget.instance?.id,
           activityId: widget.instance?.activityId,
           activityNombre: widget.instance?.nombre,
-          descripcionSituacion: _situacionCtrl.text.trim(),
+          descripcionSituacion: _descCtrl.text.trim(),
+          comentarios: _comentariosCtrl.text.trim(),
+          porcentajeAvance: _avance,
         );
       }
 
@@ -110,7 +128,7 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             backgroundColor: Color(0xFF16A34A),
-            content: Text('¡Plan de acción registrado y actualizado con éxito!'),
+            content: Text('¡Plan de acción guardado con éxito!'),
           ),
         );
       }
@@ -130,6 +148,8 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final isEditing = widget.existingPlan != null;
+
     return Container(
       decoration: const BoxDecoration(
         color: Colors.white,
@@ -177,9 +197,11 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        widget.isMandatoryForActivity
-                            ? 'Plan de Acción Requerido Obligatorio'
-                            : 'Gestión de Plan de Acción',
+                        isEditing
+                            ? 'Actualizar Plan de Acción'
+                            : (widget.isMandatoryForActivity
+                                ? 'Plan de Acción Requerido Obligatorio'
+                                : 'Nuevo Plan de Acción'),
                         style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002F6C)),
                       ),
                       if (widget.instance != null)
@@ -196,7 +218,7 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                 ),
               ],
             ),
-            if (widget.isMandatoryForActivity)
+            if (widget.isMandatoryForActivity && !isEditing)
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 padding: const EdgeInsets.all(10),
@@ -224,61 +246,33 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildLabel('Título del Plan o Acción Correctiva *'),
+                    _buildLabel('Descripción del Plan *'),
                     const SizedBox(height: 6),
                     TextFormField(
-                      controller: _tituloCtrl,
-                      decoration: _inputDecoration('Nombre descriptivo del plan', Icons.assignment_outlined),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
-                    ),
-                    const SizedBox(height: 14),
-                    _buildLabel('Descripción del Problema o Situación Operativa *'),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _situacionCtrl,
-                      maxLines: 2,
-                      decoration: _inputDecoration('Detalla la desviación, falla o causa raíz...', Icons.report_problem_outlined),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
-                    ),
-                    const SizedBox(height: 14),
-                    _buildLabel('Acciones, Tareas y Compromisos Acordados'),
-                    const SizedBox(height: 6),
-                    TextFormField(
-                      controller: _accionesCtrl,
+                      controller: _descCtrl,
+                      readOnly: isEditing,
                       maxLines: 3,
-                      decoration: _inputDecoration('Qué se va a hacer, pasos de corrección...', Icons.task_alt_rounded),
+                      decoration: _inputDecoration('Describe qué se va a hacer en el plan...', Icons.description_outlined),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
                     ),
                     const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildLabel('Fecha Compromiso'),
-                              const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _fechaCtrl,
-                                decoration: _inputDecoration('YYYY-MM-DD', Icons.calendar_today_rounded),
-                              ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _buildLabel('Evidencia Documentada'),
-                              const SizedBox(height: 6),
-                              TextFormField(
-                                controller: _evidenciaCtrl,
-                                decoration: _inputDecoration('Comprobante / OT', Icons.attachment_rounded),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    _buildLabel('Responsable *'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _respCtrl,
+                      readOnly: isEditing,
+                      decoration: _inputDecoration('Nombre del responsable', Icons.person_outline_rounded),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                    ),
+                    const SizedBox(height: 14),
+                    _buildLabel('Fecha Planeada *'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _fechaCtrl,
+                      readOnly: true,
+                      onTap: isEditing ? null : _pickDate,
+                      decoration: _inputDecoration('YYYY-MM-DD', Icons.calendar_today_rounded),
+                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
                     ),
                     const SizedBox(height: 18),
                     _buildLabel('Porcentaje de Avance del Plan: ${(_avance * 100).toInt()}%'),
@@ -299,6 +293,14 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                         const Text('100% (Completado)', style: TextStyle(fontSize: 11, color: Color(0xFF16A34A), fontWeight: FontWeight.bold)),
                       ],
                     ),
+                    const SizedBox(height: 16),
+                    _buildLabel('Comentarios de Cierre'),
+                    const SizedBox(height: 6),
+                    TextFormField(
+                      controller: _comentariosCtrl,
+                      maxLines: 3,
+                      decoration: _inputDecoration('Observaciones, resultado o detalle de cierre...', Icons.comment_outlined),
+                    ),
                     const SizedBox(height: 20),
                   ],
                 ),
@@ -314,7 +316,7 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                 label: Text(
                   _isSaving
                       ? 'Guardando...'
-                      : (_avance >= 1.0 ? 'Completar y Guardar Plan de Acción' : 'Guardar Avance del Plan'),
+                      : (_avance >= 1.0 ? 'Completar y Guardar Plan' : 'Guardar Avance del Plan'),
                   style: const TextStyle(fontWeight: FontWeight.bold, color: Colors.white),
                 ),
                 style: ElevatedButton.styleFrom(
@@ -351,4 +353,3 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
     );
   }
 }
-

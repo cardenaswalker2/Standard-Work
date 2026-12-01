@@ -31,7 +31,7 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
 
   static const _navItems = [
     (label: 'Actividades', icon: Icons.add_task_rounded),
-    (label: 'Tablero', icon: Icons.space_dashboard_rounded),
+    (label: 'Inicio', icon: Icons.space_dashboard_rounded),
     (label: 'Equipo', icon: Icons.groups_rounded),
     (label: 'Planes', icon: Icons.fact_check_rounded),
     (label: 'Reportes', icon: Icons.analytics_rounded),
@@ -2004,37 +2004,24 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                           ),
                           const Text('Modalidad de la Actividad', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                           const SizedBox(height: 8),
-                          Container(
-                            padding: const EdgeInsets.all(4),
-                            decoration: BoxDecoration(color: const Color(0xFFE5E5EA), borderRadius: BorderRadius.circular(12)),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setSheetState(() => _tipoActividad = 'ejecucion'),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
-                                      decoration: BoxDecoration(color: _tipoActividad == 'ejecucion' ? const Color(0xFF002F6C) : Colors.transparent, borderRadius: BorderRadius.circular(9)),
-                                      child: Center(
-                                        child: Text('Ejecución', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _tipoActividad == 'ejecucion' ? Colors.white : const Color(0xFF3A3A3C))),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                Expanded(
-                                  child: GestureDetector(
-                                    onTap: () => setSheetState(() => _tipoActividad = 'registro'),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(vertical: 10),
-                                      decoration: BoxDecoration(color: _tipoActividad == 'registro' ? const Color(0xFF002F6C) : Colors.transparent, borderRadius: BorderRadius.circular(9)),
-                                      child: Center(
-                                        child: Text('Registro / Reunión', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _tipoActividad == 'registro' ? Colors.white : const Color(0xFF3A3A3C))),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
+                          Column(
+                            children: [
+                              _buildPlantVerticalTypeOption(
+                                title: 'Ejecución Operativa',
+                                subtitle: 'Rutina paso a paso en piso con subtareas y evidencias',
+                                icon: Icons.engineering_rounded,
+                                selected: _tipoActividad == 'ejecucion',
+                                onTap: () => setSheetState(() => _tipoActividad = 'ejecucion'),
+                              ),
+                              const SizedBox(height: 8),
+                              _buildPlantVerticalTypeOption(
+                                title: 'Registro / Reunión',
+                                subtitle: 'Reunión operativa, acuerdos o registro informativo',
+                                icon: Icons.groups_rounded,
+                                selected: _tipoActividad == 'registro',
+                                onTap: () => setSheetState(() => _tipoActividad = 'registro'),
+                              ),
+                            ],
                           ),
                           const SizedBox(height: 12),
                           DropdownButtonFormField<String>(
@@ -2231,7 +2218,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                     if (!val) _planAccionObligatorio = false;
                                   }),
                                 ),
-                                if (_requierePlanAccion) ...[
+                                if (_requierePlanAccion)
                                   SwitchListTile(
                                     contentPadding: EdgeInsets.zero,
                                     dense: true,
@@ -2240,28 +2227,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                     activeThumbColor: const Color(0xFFFF3B30),
                                     onChanged: (val) => setSheetState(() => _planAccionObligatorio = val),
                                   ),
-                                  DropdownButtonFormField<String>(
-                                    initialValue: _planTemplate,
-                                    isExpanded: true,
-                                    decoration: InputDecoration(isDense: true, filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                                    items: const [
-                                      DropdownMenuItem(value: 'Estándar 5W1H', child: Text('Estándar 5W1H (Qué, Quién, Cuándo)', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: '5 Porqués (Causa Raíz)', child: Text('5 Porqués (Causa Raíz)', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: 'Seguimiento Reunión Diaria', child: Text('Seguimiento Reunión Diaria', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: 'Personalizada', child: Text('Personalizada', overflow: TextOverflow.ellipsis)),
-                                    ],
-                                    onChanged: (v) {
-                                      if (v == null) return;
-                                      setSheetState(() => _planTemplate = v);
-                                    },
-                                  ),
-                                  const SizedBox(height: 8),
-                                  TextField(
-                                    controller: _planGuiaCtrl,
-                                    maxLines: 2,
-                                    decoration: InputDecoration(labelText: 'Estructura del Plan', isDense: true, filled: true, fillColor: Colors.white, border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                                  ),
-                                ],
                               ],
                             ),
                           ),
@@ -2385,6 +2350,51 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
             ),
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildPlantVerticalTypeOption({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF002F6C).withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA),
+            width: selected ? 1.5 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              size: 19,
+              color: selected ? const Color(0xFF002F6C) : const Color(0xFF86868B),
+            ),
+            const SizedBox(width: 10),
+            Icon(icon, size: 19, color: selected ? const Color(0xFF002F6C) : const Color(0xFF64748B)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: selected ? const Color(0xFF002F6C) : const Color(0xFF1D1D1F))),
+                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -2531,34 +2541,45 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const Text(
-                                  'Actividades de la Planta',
-                                  style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F)),
-                                ),
-                                Text(
-                                  '${groups.length} rutinas · ${plantActivities.length} asignaciones',
-                                  style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                                ),
-                              ],
-                            ),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                              decoration: BoxDecoration(
-                                color: provider.canCreateMorePlantActivities ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
-                                borderRadius: BorderRadius.circular(999),
+                            Expanded(
+                              child: Wrap(
+                                spacing: 8,
+                                runSpacing: 6,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Text(
+                                    '${groups.length} rutinas · ${plantActivities.length} asignaciones',
+                                    style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+                                  ),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: provider.canCreateMorePlantActivities ? const Color(0xFFDCFCE7) : const Color(0xFFFEE2E2),
+                                      borderRadius: BorderRadius.circular(999),
+                                    ),
+                                    child: Text(
+                                      'Cupo local: ${provider.localActivitiesCountForPlant}/${provider.allowedCreationCapacityForPlant}',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        fontWeight: FontWeight.w700,
+                                        color: provider.canCreateMorePlantActivities ? const Color(0xFF166534) : const Color(0xFF991B1B),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                               ),
-                              child: Text(
-                                'Cupo local: ${provider.localActivitiesCountForPlant}/${provider.allowedCreationCapacityForPlant}',
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: provider.canCreateMorePlantActivities ? const Color(0xFF166534) : const Color(0xFF991B1B),
-                                ),
+                            ),
+                            const SizedBox(width: 8),
+                            Container(
+                              padding: const EdgeInsets.all(3),
+                              decoration: BoxDecoration(color: const Color(0xFFE5E5EA), borderRadius: BorderRadius.circular(10)),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  _viewBtn(Icons.view_agenda_outlined, 'Lista', !_scheduleView, () => setState(() => _scheduleView = false)),
+                                  _viewBtn(Icons.calendar_view_day_rounded, 'Horario', _scheduleView, () => setState(() => _scheduleView = true)),
+                                ],
                               ),
                             ),
                           ],
@@ -2590,53 +2611,35 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                           ),
                         ),
                         const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
-                                child: Row(
-                                  children: const [
-                                    {'d': 0, 'l': 'Todos'},
-                                    {'d': 1, 'l': 'Lun'},
-                                    {'d': 2, 'l': 'Mar'},
-                                    {'d': 3, 'l': 'Mié'},
-                                    {'d': 4, 'l': 'Jue'},
-                                    {'d': 5, 'l': 'Vie'},
-                                    {'d': 6, 'l': 'Sáb'},
-                                  ].map((item) {
-                                    final d = item['d'] as int;
-                                    final label = item['l'] as String;
-                                    final sel = _dayFilter == d;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: ChoiceChip(
-                                        label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                        selected: sel,
-                                        selectedColor: const Color(0xFF002F6C),
-                                        backgroundColor: Colors.white,
-                                        visualDensity: VisualDensity.compact,
-                                        side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                                        onSelected: (_) => setState(() => _dayFilter = d),
-                                      ),
-                                    );
-                                  }).toList(),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: const [
+                              {'d': 0, 'l': 'Todos'},
+                              {'d': 1, 'l': 'Lun'},
+                              {'d': 2, 'l': 'Mar'},
+                              {'d': 3, 'l': 'Mié'},
+                              {'d': 4, 'l': 'Jue'},
+                              {'d': 5, 'l': 'Vie'},
+                              {'d': 6, 'l': 'Sáb'},
+                            ].map((item) {
+                              final d = item['d'] as int;
+                              final label = item['l'] as String;
+                              final sel = _dayFilter == d;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
+                                  selected: sel,
+                                  selectedColor: const Color(0xFF002F6C),
+                                  backgroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                  onSelected: (_) => setState(() => _dayFilter = d),
                                 ),
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(color: const Color(0xFFE5E5EA), borderRadius: BorderRadius.circular(10)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _viewBtn(Icons.view_agenda_outlined, 'Lista', !_scheduleView, () => setState(() => _scheduleView = false)),
-                                  _viewBtn(Icons.calendar_view_day_rounded, 'Horario', _scheduleView, () => setState(() => _scheduleView = true)),
-                                ],
-                              ),
-                            ),
-                          ],
+                              );
+                            }).toList(),
+                          ),
                         ),
                       ],
                     ),

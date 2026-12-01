@@ -910,38 +910,70 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
           else
             ...plans.map((p) {
               final isDone = p.estado == 'Cumplido';
-              return Container(
-                margin: const EdgeInsets.only(bottom: 10),
-                padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kOpBorder)),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(child: Text(p.plan, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _kOpText))),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color: (isDone ? _kOpGreen : _kOpAmber).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(8),
+              final titleText = p.plan.trim().isNotEmpty
+                  ? p.plan.trim()
+                  : (p.activityNombre?.trim().isNotEmpty == true ? p.activityNombre!.trim() : 'Plan de Acción');
+              final respText = p.responsable.trim().isNotEmpty ? p.responsable.trim() : 'Sin asignar';
+              final dateText = p.fechaCompromiso.trim().isNotEmpty ? p.fechaCompromiso.trim() : 'Sin fecha';
+              final pctVal = (p.porcentajeAvance * 100).toInt();
+
+              return InkWell(
+                onTap: () => ActionPlanDialog.show(context: context, existingPlan: p),
+                borderRadius: BorderRadius.circular(16),
+                child: Container(
+                  margin: const EdgeInsets.only(bottom: 10),
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kOpBorder)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(child: Text(titleText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _kOpText))),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: (isDone ? _kOpGreen : _kOpAmber).withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text('${p.estado} · $pctVal%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isDone ? _kOpGreen : _kOpAmber)),
                           ),
-                          child: Text(p.estado, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isDone ? _kOpGreen : _kOpAmber)),
-                        ),
+                        ],
+                      ),
+                      const SizedBox(height: 5),
+                      Text('Responsable: $respText · Fecha Planeada: $dateText',
+                          style: const TextStyle(fontSize: 11.5, color: _kOpMuted)),
+                      if ((p.comentarios ?? '').trim().isNotEmpty) ...[
+                        const SizedBox(height: 4),
+                        Text('Cierre: ${(p.comentarios ?? '').trim()}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kOpText)),
                       ],
-                    ),
-                    const SizedBox(height: 4),
-                    Text('Resp: ${p.responsable} · Área: ${p.area} · Límite: ${p.fechaCompromiso}',
-                        style: const TextStyle(fontSize: 11, color: _kOpMuted)),
-                    if (!isDone) ...[
                       const SizedBox(height: 8),
-                      TextButton.icon(
-                        onPressed: () => provider.updateProPlanStatus(planId: p.id!, nuevoEstado: 'Cumplido', porcentajeAvance: 1.0),
-                        icon: const Icon(Icons.check_circle_outline_rounded, size: 16, color: _kOpGreen),
-                        label: const Text('Marcar Cumplido', style: TextStyle(fontSize: 12, color: _kOpGreen, fontWeight: FontWeight.w700)),
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(4),
+                        child: LinearProgressIndicator(
+                          value: p.porcentajeAvance.clamp(0.0, 1.0),
+                          minHeight: 5,
+                          backgroundColor: const Color(0xFFF1F5F9),
+                          valueColor: AlwaysStoppedAnimation<Color>(isDone ? _kOpGreen : _kOpBlue),
+                        ),
+                      ),
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          const Icon(Icons.edit_outlined, size: 14, color: _kOpBlue),
+                          const SizedBox(width: 4),
+                          const Text('Toca para editar avance o cierre', style: TextStyle(fontSize: 11, color: _kOpBlue, fontWeight: FontWeight.w700)),
+                          const Spacer(),
+                          if (!isDone)
+                            TextButton.icon(
+                              onPressed: () => provider.updateProPlanStatus(planId: p.id!, nuevoEstado: 'Cumplido', porcentajeAvance: 1.0),
+                              icon: const Icon(Icons.check_circle_outline_rounded, size: 15, color: _kOpGreen),
+                              label: const Text('Cumplir', style: TextStyle(fontSize: 11.5, color: _kOpGreen, fontWeight: FontWeight.w700)),
+                            ),
+                        ],
                       ),
                     ],
-                  ],
+                  ),
                 ),
               );
             }),

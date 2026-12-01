@@ -1953,15 +1953,20 @@ class StandardWorkProvider with ChangeNotifier {
     int? activityId,
     String? activityNombre,
     String? descripcionSituacion,
+    String? comentarios,
+    double porcentajeAvance = 0.0,
     bool requiereRevision = false,
   }) async {
+    final estado = porcentajeAvance >= 1.0 ? 'Cumplido' : (porcentajeAvance > 0 ? 'En Proceso' : 'Pendiente');
     final newPlan = ProPlanModel(
       plantId: plantId,
       plan: plan,
       responsable: responsable,
       area: area,
       fechaCompromiso: fechaCompromiso,
-      estado: 'Pendiente',
+      estado: estado,
+      porcentajeAvance: porcentajeAvance,
+      comentarios: comentarios ?? '',
       creadoPor: _currentUser?.id ?? 'Admin',
       fechaCreacion: DateTime.now(),
       activityInstanceId: activityInstanceId,

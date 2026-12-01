@@ -30,12 +30,10 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
   static const _muted = Color(0xFF86868B);
 
   static const _navItems = [
-    (label: 'Torre', icon: Icons.space_dashboard_rounded),
-    (label: 'Asignar', icon: Icons.add_task_rounded),
+    (label: 'Inicio', icon: Icons.space_dashboard_rounded),
+    (label: 'Actividades', icon: Icons.add_task_rounded),
     (label: 'Procesos', icon: Icons.business_rounded),
-    (label: 'Alertas', icon: Icons.notifications_active_outlined),
     (label: 'Reportes', icon: Icons.analytics_rounded),
-    (label: 'Logs', icon: Icons.history_rounded),
   ];
 
   @override
@@ -43,18 +41,17 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
     final provider = Provider.of<StandardWorkProvider>(context);
     final user = provider.currentUser;
     final isWide = MediaQuery.of(context).size.width >= 860;
+    final safeIndex = _currentTabIndex.clamp(0, _navItems.length - 1);
 
     final bodyContent = IndexedStack(
-      index: _currentTabIndex,
+      index: safeIndex,
       children: [
         _SuperAdminControlTowerTab(
-          onNavigateTab: (idx) => setState(() => _currentTabIndex = idx),
+          onNavigateTab: (idx) => setState(() => _currentTabIndex = idx.clamp(0, _navItems.length - 1)),
         ),
         const _SuperAdminCorporateDispatchTab(),
         const _SuperAdminPlantAdminsTab(),
-        const _SuperAdminExtraTasksApprovalTab(),
         const _SuperAdminReportsTab(),
-        const _SuperAdminAuditTab(),
       ],
     );
 
@@ -240,7 +237,7 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                               _headerIconBtn(
                                 tooltip: 'Reportes',
                                 icon: Icons.analytics_outlined,
-                                onPressed: () => setState(() => _currentTabIndex = 4),
+                                onPressed: () => setState(() => _currentTabIndex = 3),
                               ),
                               if (!isWide) ...[
                                 const SizedBox(width: 6),
@@ -3239,65 +3236,62 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                       ),
                     ),
                     const SizedBox(height: 8),
-                    // FILTRO POR DÍA + MODO LISTA / HORARIO
-                    Row(
-                      children: [
-                        Expanded(
-                          child: SingleChildScrollView(
-                            scrollDirection: Axis.horizontal,
-                            child: Row(
-                              children: [
-                                (0, 'Todos'),
-                                (1, 'Lun'),
-                                (2, 'Mar'),
-                                (3, 'Mié'),
-                                (4, 'Jue'),
-                                (5, 'Vie'),
-                                (6, 'Sáb'),
-                              ].map((d) {
-                                final sel = _dayFilter == d.$1;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text(d.$2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                    selected: sel,
-                                    selectedColor: const Color(0xFF002F6C),
-                                    backgroundColor: Colors.white,
-                                    visualDensity: VisualDensity.compact,
-                                    side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                                    onSelected: (_) => setState(() => _dayFilter = d.$1),
-                                  ),
-                                );
-                              }).toList(),
+                    // FILTRO POR DÍA (ANCHO COMPLETO) + MODO LISTA / HORARIO DEBAJO
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          (0, 'Todos'),
+                          (1, 'Lun'),
+                          (2, 'Mar'),
+                          (3, 'Mié'),
+                          (4, 'Jue'),
+                          (5, 'Vie'),
+                          (6, 'Sáb'),
+                        ].map((d) {
+                          final sel = _dayFilter == d.$1;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(d.$2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
+                              selected: sel,
+                              selectedColor: const Color(0xFF002F6C),
+                              backgroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
+                              side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                              onSelected: (_) => setState(() => _dayFilter = d.$1),
                             ),
-                          ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Container(
+                        padding: const EdgeInsets.all(3),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE5E5EA),
+                          borderRadius: BorderRadius.circular(10),
                         ),
-                        const SizedBox(width: 8),
-                        Container(
-                          padding: const EdgeInsets.all(3),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFE5E5EA),
-                            borderRadius: BorderRadius.circular(10),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              _viewToggleBtn(
-                                icon: Icons.view_agenda_outlined,
-                                label: 'Lista',
-                                active: !_scheduleView,
-                                onTap: () => setState(() => _scheduleView = false),
-                              ),
-                              _viewToggleBtn(
-                                icon: Icons.calendar_view_day_rounded,
-                                label: 'Horario',
-                                active: _scheduleView,
-                                onTap: () => setState(() => _scheduleView = true),
-                              ),
-                            ],
-                          ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _viewToggleBtn(
+                              icon: Icons.view_agenda_outlined,
+                              label: 'Lista',
+                              active: !_scheduleView,
+                              onTap: () => setState(() => _scheduleView = false),
+                            ),
+                            _viewToggleBtn(
+                              icon: Icons.calendar_view_day_rounded,
+                              label: 'Horario',
+                              active: _scheduleView,
+                              onTap: () => setState(() => _scheduleView = true),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -4591,74 +4585,30 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
 
                   const Text('Modalidad de la Actividad', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: Color(0xFF1D1D1F))),
                   const SizedBox(height: 8),
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE5E5EA),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() {
-                              _tipoActividad = 'ejecucion';
-                              _incluyeReunion = false;
-                            }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _tipoActividad == 'ejecucion' ? const Color(0xFF002F6C) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.engineering_rounded, size: 16, color: _tipoActividad == 'ejecucion' ? Colors.white : const Color(0xFF3A3A3C)),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Ejecución',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _tipoActividad == 'ejecucion' ? Colors.white : const Color(0xFF3A3A3C)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () => setState(() {
-                              _tipoActividad = 'registro';
-                              _incluyeReunion = true;
-                            }),
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(vertical: 10),
-                              decoration: BoxDecoration(
-                                color: _tipoActividad == 'registro' ? const Color(0xFF002F6C) : Colors.transparent,
-                                borderRadius: BorderRadius.circular(9),
-                              ),
-                              child: Row(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(Icons.groups_rounded, size: 16, color: _tipoActividad == 'registro' ? Colors.white : const Color(0xFF3A3A3C)),
-                                  const SizedBox(width: 6),
-                                  Flexible(
-                                    child: Text(
-                                      'Registro / Reunión',
-                                      overflow: TextOverflow.ellipsis,
-                                      style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: _tipoActividad == 'registro' ? Colors.white : const Color(0xFF3A3A3C)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+                  Column(
+                    children: [
+                      _buildVerticalTypeOption(
+                        title: 'Ejecución Operativa',
+                        subtitle: 'Rutina paso a paso en piso con subtareas y evidencias',
+                        icon: Icons.engineering_rounded,
+                        selected: _tipoActividad == 'ejecucion',
+                        onTap: () => setState(() {
+                          _tipoActividad = 'ejecucion';
+                          _incluyeReunion = false;
+                        }),
+                      ),
+                      const SizedBox(height: 8),
+                      _buildVerticalTypeOption(
+                        title: 'Registro / Reunión',
+                        subtitle: 'Reunión operativa, acuerdos o registro informativo',
+                        icon: Icons.groups_rounded,
+                        selected: _tipoActividad == 'registro',
+                        onTap: () => setState(() {
+                          _tipoActividad = 'registro';
+                          _incluyeReunion = true;
+                        }),
+                      ),
+                    ],
                   ),
                   const SizedBox(height: 12),
 
@@ -5105,7 +5055,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                             if (!val) _planAccionObligatorio = false;
                           }),
                         ),
-                        if (_requierePlanAccion) ...[
+                        if (_requierePlanAccion)
                           SwitchListTile(
                             contentPadding: EdgeInsets.zero,
                             dense: true,
@@ -5114,51 +5064,6 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                             activeThumbColor: const Color(0xFFFF3B30),
                             onChanged: (val) => setState(() => _planAccionObligatorio = val),
                           ),
-                          const SizedBox(height: 8),
-                          const Text('Plantilla de Plan de Acción:', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF1D1D1F))),
-                          const SizedBox(height: 6),
-                          DropdownButtonFormField<String>(
-                            initialValue: _planTemplate,
-                            isExpanded: true,
-                            decoration: InputDecoration(
-                              isDense: true,
-                              filled: true,
-                              fillColor: Colors.white,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                            items: const [
-                              DropdownMenuItem(value: 'Estándar 5W1H', child: Text('Estándar 5W1H (Qué, Quién, Cuándo)', overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: '5 Porqués (Causa Raíz)', child: Text('5 Porqués (Análisis Causa Raíz)', overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Seguimiento Reunión Diaria', child: Text('Seguimiento Reunión Diaria (Acuerdos)', overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'Personalizada', child: Text('Personalizada', overflow: TextOverflow.ellipsis)),
-                            ],
-                            onChanged: (v) {
-                              if (v == null) return;
-                              setState(() {
-                                _planTemplate = v;
-                                if (v == 'Estándar 5W1H') {
-                                  _planGuiaCtrl.text = 'Hallazgo · Causa Raíz · Acción Correctiva · Responsable · Fecha Compromiso';
-                                } else if (v == '5 Porqués (Causa Raíz)') {
-                                  _planGuiaCtrl.text = 'Problema · 5 Porqués · Contramedida · Responsable · Verificación';
-                                } else if (v == 'Seguimiento Reunión Diaria') {
-                                  _planGuiaCtrl.text = 'Tema / Indicador · Desviación · Acuerdo · Responsable · Fecha Cierre';
-                                }
-                              });
-                            },
-                          ),
-                          const SizedBox(height: 8),
-                          TextField(
-                            controller: _planGuiaCtrl,
-                            maxLines: 2,
-                            decoration: InputDecoration(
-                              labelText: 'Estructura / Campos del Plan',
-                              isDense: true,
-                              filled: true,
-                              fillColor: Colors.white,
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                            ),
-                          ),
-                        ],
                       ],
                     ),
                   ),
@@ -5480,6 +5385,51 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
         ),
       ),
     ];
+  }
+
+  Widget _buildVerticalTypeOption({
+    required String title,
+    required String subtitle,
+    required IconData icon,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(14),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        decoration: BoxDecoration(
+          color: selected ? const Color(0xFF002F6C).withValues(alpha: 0.08) : const Color(0xFFF8FAFC),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: selected ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA),
+            width: selected ? 1.5 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+              size: 19,
+              color: selected ? const Color(0xFF002F6C) : const Color(0xFF86868B),
+            ),
+            const SizedBox(width: 10),
+            Icon(icon, size: 19, color: selected ? const Color(0xFF002F6C) : const Color(0xFF64748B)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: selected ? const Color(0xFF002F6C) : const Color(0xFF1D1D1F))),
+                  Text(subtitle, style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildTemplateChip(String label, VoidCallback onTap) {
