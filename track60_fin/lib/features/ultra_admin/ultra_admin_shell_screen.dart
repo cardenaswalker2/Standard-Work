@@ -42,7 +42,6 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
 
   int _sectionIndex = 0; // 0: Centro de Mando, 1: Usuarios, 2: Accesos & IP, 3: Galería 5S, 4: Reportes, 5: Auditoría
   bool _isLive = true;
-  bool _maintenanceMode = false;
   bool _checkingHealth = false;
   bool _generatingPdf = false;
   bool _backendHealthy = true;
@@ -50,8 +49,8 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
   DateTime _lastCheck = DateTime.now();
   Timer? _liveTimer;
 
-  // Historial de latencia para gráfica en vivo (últimos 14 puntos)
-  final List<double> _latencyHistory = [120, 135, 118, 142, 128, 115, 130];
+  // Historial real de latencia para gráfica en vivo (últimos 14 pings)
+  final List<double> _latencyHistory = [];
 
   // Registro de accesos (IP, ubicación aproximada, dispositivo)
   List<AccessLogEntry> _accessLogs = [];
@@ -228,7 +227,6 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
               child: Column(
                 children: [
                   _buildTopBar(context, provider, user, isDesktop),
-                  if (_maintenanceMode) _buildMaintenanceBanner(),
                   Expanded(
                     child: RefreshIndicator(
                       onRefresh: () async {
@@ -489,26 +487,6 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
     );
   }
 
-  Widget _buildMaintenanceBanner() {
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      color: _orange.withValues(alpha: 0.14),
-      child: const Row(
-        children: [
-          Icon(Icons.construction_rounded, size: 16, color: _orange),
-          SizedBox(width: 8),
-          Expanded(
-            child: Text(
-              'Modo Mantenimiento Activo: Operación marcada en ventana de revisión técnica.',
-              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _ink),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildActiveSection(StandardWorkProvider provider, bool isDesktop) {
     switch (_sectionIndex) {
       case 0:
@@ -650,10 +628,10 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
                     onTap: _generatingPdf ? () {} : () => _exportExecutivePdf(provider),
                   ),
                   _ActionChipButton(
-                    icon: Icons.construction_rounded,
-                    label: _maintenanceMode ? 'Desactivar Mantenimiento' : 'Modo Mantenimiento',
-                    color: _orange,
-                    onTap: () => setState(() => _maintenanceMode = !_maintenanceMode),
+                    icon: Icons.table_chart_rounded,
+                    label: 'Excel (.xlsx)',
+                    color: _green,
+                    onTap: () => _exportExcelWorkbook(provider),
                   ),
                 ],
               ),
@@ -736,7 +714,14 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
           const SizedBox(height: 14),
           SizedBox(
             height: 165,
-            child: LineChart(
+            child: _latencyHistory.isEmpty
+                ? const Center(
+                    child: Text(
+                      'Midiendo latencia real del servidor...',
+                      style: TextStyle(fontSize: 12, color: _muted),
+                    ),
+                  )
+                : LineChart(
               LineChartData(
                 lineTouchData: LineTouchData(
                   handleBuiltInTouches: true,
@@ -764,7 +749,7 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
                     isCurved: true,
                     color: _backendHealthy ? _blue : _red,
                     barWidth: 3,
-                    dotData: const FlDotData(show: false),
+                    dotData: FlDotData(show: _latencyHistory.length <= 2),
                     belowBarData: BarAreaData(
                       show: true,
                       color: (_backendHealthy ? _blue : _red).withValues(alpha: 0.12),
@@ -1460,16 +1445,9 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
                     label: const Text('Respaldo JSON'),
                   ),
                   OutlinedButton.icon(
-                    onPressed: () async {
-                      await ExcelService.instance.generateConsolidatedCsv();
-                      if (mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Archivo CSV consolidado generado')),
-                        );
-                      }
-                    },
+                    onPressed: () => _exportExcelWorkbook(provider),
                     icon: const Icon(Icons.table_chart_rounded, size: 18),
-                    label: const Text('Excel / CSV'),
+                    label: const Text('Excel (.xlsx)'),
                   ),
                 ],
               ),
@@ -1490,6 +1468,38 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
           ),
         ),
         const SizedBox(height: 12),
+        if (provider.allPlants.isNotEmpty) ...[
+          _AppleCard(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Plantas y Procesos (${provider.allPlants.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+                const SizedBox(height: 8),
+                ...provider.allPlants.map((p) => Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.factory_rounded, size: 16, color: _blue),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              '${p.nombre} (${p.codigo})',
+                              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: 'Eliminar planta',
+                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _red),
+                            onPressed: () => _confirmDeletePlant(context, provider, p),
+                          ),
+                        ],
+                      ),
+                    )),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         ...list.take(40).map((a) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _AppleCard(
@@ -1506,6 +1516,11 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
                           Text('${_plantName(provider.allPlants, a.plantId)} · ${a.area} · ${a.state}', style: const TextStyle(fontSize: 11, color: _muted)),
                         ],
                       ),
+                    ),
+                    IconButton(
+                      tooltip: 'Eliminar actividad',
+                      icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _red),
+                      onPressed: () => _confirmDeleteActivity(context, provider, a),
                     ),
                   ],
                 ),
@@ -1805,6 +1820,87 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
     } finally {
       if (mounted) setState(() => _generatingPdf = false);
     }
+  }
+
+  Future<void> _exportExcelWorkbook(StandardWorkProvider provider) async {
+    final filteredInstances = _reportPlantFilter == 'ALL'
+        ? provider.instances
+        : provider.instances.where((i) => i.plantId == _reportPlantFilter).toList();
+    final filteredPlans = _reportPlantFilter == 'ALL'
+        ? provider.proPlans
+        : provider.proPlans.where((p) => p.plantId == _reportPlantFilter).toList();
+    final usersById = {for (final u in provider.allUsers) u.id: u};
+    final filterLabel = _reportPlantFilter == 'ALL'
+        ? 'Todas las plantas (Consolidado Ultra Admin)'
+        : _plantName(provider.allPlants, _reportPlantFilter);
+
+    await ExcelService.instance.exportFilteredReport(
+      filterSummary: filterLabel,
+      plants: provider.allPlants,
+      instances: filteredInstances,
+      plans: filteredPlans,
+      usersById: usersById,
+    );
+    if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Libro Excel (.xlsx) generado')),
+      );
+    }
+  }
+
+  void _confirmDeletePlant(BuildContext context, StandardWorkProvider provider, PlantModel plant) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar Planta / Proceso'),
+        content: Text('¿Seguro que deseas eliminar "${plant.nombre}" (${plant.codigo})?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await provider.deletePlant(plant.id);
+              if (mounted) {
+                setState(() {
+                  if (_reportPlantFilter == plant.id) _reportPlantFilter = 'ALL';
+                });
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(content: Text('${plant.nombre} eliminada')),
+                );
+              }
+            },
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteActivity(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar Actividad'),
+        content: Text('¿Seguro que deseas eliminar "${inst.nombre}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await provider.deleteActivity(inst.activityId);
+              if (mounted) {
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  SnackBar(content: Text('Actividad "${inst.nombre}" eliminada')),
+                );
+              }
+            },
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showCompare5SDialog(BuildContext context, ActivityInstance inst, List<PlantPhotoStandardModel> standards) {

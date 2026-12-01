@@ -1565,6 +1565,40 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
                               ),
                             ),
                             const SizedBox(width: 8),
+                            IconButton(
+                              tooltip: 'Eliminar Planta',
+                              visualDensity: VisualDensity.compact,
+                              padding: EdgeInsets.zero,
+                              constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFFF3B30)),
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                    title: const Text('Eliminar Planta / Proceso', style: TextStyle(color: Color(0xFFDC2626), fontWeight: FontWeight.bold)),
+                                    content: Text('¿Seguro que deseas eliminar "${plant.nombre}" (${plant.codigo})?'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
+                                        onPressed: () async {
+                                          Navigator.pop(ctx);
+                                          await provider.deletePlant(plant.id);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              SnackBar(content: Text('${plant.nombre} eliminada')),
+                                            );
+                                          }
+                                        },
+                                        child: const Text('Eliminar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
+                            ),
+                            const SizedBox(width: 4),
                             Container(
                               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                               decoration: BoxDecoration(
