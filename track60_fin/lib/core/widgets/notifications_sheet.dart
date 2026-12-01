@@ -22,17 +22,25 @@ class NotificationsSheet extends StatefulWidget {
 }
 
 class _NotificationsSheetState extends State<NotificationsSheet> {
-  String _filter = 'Todas'; // Todas, Sin leer, Alertas, Asignaciones
+  String _filter = 'Todas'; // Todas, Sin leer, Historial, Alertas, Asignaciones
+  String _search = '';
 
   @override
   Widget build(BuildContext context) {
-    final liveNotifications = context.watch<StandardWorkProvider>().notifications;
+    final provider = context.watch<StandardWorkProvider>();
+    final liveNotifications = provider.notifications;
     final items = liveNotifications.isNotEmpty || widget.notifications.isEmpty ? liveNotifications : widget.notifications;
     final unreadCount = items.where((n) => !n.isRead).length;
+    final readCount = items.where((n) => n.isRead).length;
     final filtered = items.where((n) {
-      if (_filter == 'Sin leer') return !n.isRead;
-      if (_filter == 'Alertas') return n.type == 'alert';
-      if (_filter == 'Asignaciones') return n.type == 'corporate_assignment' || n.type == 'assignment';
+      if (_filter == 'Sin leer' && n.isRead) return false;
+      if (_filter == 'Historial' && !n.isRead) return false;
+      if (_filter == 'Alertas' && n.type != 'alert') return false;
+      if (_filter == 'Asignaciones' && n.type != 'corporate_assignment' && n.type != 'assignment') return false;
+      if (_search.trim().isNotEmpty) {
+        final q = _search.trim().toLowerCase();
+        if (!n.title.toLowerCase().contains(q) && !n.body.toLowerCase().contains(q)) return false;
+      }
       return true;
     }).toList();
 
@@ -101,6 +109,15 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                           'Marcar leídas',
                           style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF007AFF)),
                         ),
+                      )
+                    else if (readCount > 0)
+                      TextButton.icon(
+                        onPressed: () => provider.dismissReadNotifications(),
+                        icon: const Icon(Icons.cleaning_services_rounded, size: 15, color: Color(0xFF64748B)),
+                        label: const Text(
+                          'Limpiar leídas',
+                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+                        ),
                       ),
                     IconButton(
                       onPressed: () => Navigator.pop(context),
@@ -109,10 +126,31 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                   ],
                 ),
                 const SizedBox(height: 10),
+                TextField(
+                  decoration: InputDecoration(
+                    hintText: 'Buscar en notificaciones o historial...',
+                    hintStyle: const TextStyle(fontSize: 12),
+                    prefixIcon: const Icon(Icons.search_rounded, size: 18, color: Color(0xFF64748B)),
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                    filled: true,
+                    fillColor: const Color(0xFFF8FAFC),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(10),
+                      borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                    ),
+                  ),
+                  onChanged: (v) => setState(() => _search = v),
+                ),
+                const SizedBox(height: 10),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: Row(
-                    children: ['Todas', 'Sin leer', 'Alertas', 'Asignaciones'].map((lbl) {
+                    children: ['Todas', 'Sin leer', 'Historial', 'Alertas', 'Asignaciones'].map((lbl) {
                       final selected = _filter == lbl;
                       return Padding(
                         padding: const EdgeInsets.only(right: 6),

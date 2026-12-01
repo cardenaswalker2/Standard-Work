@@ -11,6 +11,7 @@ import 'proplanes_screen.dart';
 import '../login/login_screen.dart';
 import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
+import '../../core/widgets/notifications_sheet.dart';
 
 class PlantAdminShellScreen extends StatefulWidget {
   const PlantAdminShellScreen({super.key});
@@ -241,6 +242,46 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
                               ],
                             ),
                           ),
+                          Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              _headerIconBtn(
+                                tooltip: 'Notificaciones',
+                                icon: Icons.notifications_outlined,
+                                onPressed: () {
+                                  showModalBottomSheet(
+                                    context: context,
+                                    isScrollControlled: true,
+                                    backgroundColor: Colors.transparent,
+                                    builder: (_) => NotificationsSheet(
+                                      notifications: provider.notifications,
+                                      onMarkAsRead: (id) => provider.markNotificationAsRead(id),
+                                      onMarkAllAsRead: () => provider.markAllNotificationsAsRead(),
+                                    ),
+                                  );
+                                },
+                              ),
+                              if (provider.unreadNotificationsCount > 0)
+                                Positioned(
+                                  right: -2,
+                                  top: -2,
+                                  child: IgnorePointer(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFFF3B30),
+                                        borderRadius: BorderRadius.circular(999),
+                                      ),
+                                      child: Text(
+                                        provider.unreadNotificationsCount > 99 ? '99+' : '${provider.unreadNotificationsCount}',
+                                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(width: 6),
                           _headerIconBtn(
                             tooltip: 'Guía',
                             icon: Icons.help_outline_rounded,

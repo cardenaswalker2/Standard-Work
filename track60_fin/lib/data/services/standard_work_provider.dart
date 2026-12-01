@@ -1009,11 +1009,14 @@ class StandardWorkProvider with ChangeNotifier {
           final normType = rawType == 'alert'
               ? 'alert'
               : (rawType == 'assignment' ? 'assignment' : 'corporate_assignment');
+          final titleStr = map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado';
+          final bodyStr = map['mensaje']?.toString() ?? map['message']?.toString() ?? '';
+          final rawId = map['id']?.toString() ?? '$titleStr::$bodyStr::${map['createdAt'] ?? ''}';
           merged.add(NotificationModel(
-            id: map['id']?.hashCode,
+            id: _stableIntId(rawId),
             userId: _currentUser!.id,
-            title: map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado',
-            body: map['mensaje']?.toString() ?? map['message']?.toString() ?? '',
+            title: titleStr,
+            body: bodyStr,
             type: normType,
             timestamp: map['createdAt'] != null
                 ? DateTime.tryParse(map['createdAt'].toString())?.toLocal() ?? DateTime.now()
@@ -1028,7 +1031,11 @@ class StandardWorkProvider with ChangeNotifier {
       }
       final readKeys = (await SafePrefs.instance.getStringList('track60_read_notif_keys')) ?? [];
       final readSet = readKeys.toSet();
-      _notifications = merged.map((n) {
+      final dismissedKeys = (await SafePrefs.instance.getStringList('track60_dismissed_notif_keys')) ?? [];
+      final dismissedSet = dismissedKeys.toSet();
+      _notifications = merged
+          .where((n) => !dismissedSet.contains('${n.title}::${n.body}'))
+          .map((n) {
         final key = '${n.title}::${n.body}';
         if (!n.isRead && readSet.contains(key)) {
           return NotificationModel(
@@ -1458,6 +1465,48 @@ class StandardWorkProvider with ChangeNotifier {
       }
     } else {
       for (final op in specificTargets) {
+        if (op.isPlantAdmin) {
+          for (final d in diasList) {
+            final inst = ActivityInstance(
+              activityId: actId,
+              userId: 'UNASSIGNED',
+              plantId: op.plantId,
+              weekKey: _currentWeekKey,
+              nombre: nombre,
+              descripcion: descripcion,
+              area: area,
+              category: category,
+              timeStart: timeStart,
+              timeEnd: timeEnd,
+              prioridad: prioridad,
+              day: d,
+              orig: d,
+              fija: fija,
+              done: false,
+              state: 'Pendiente',
+              subtasksTotal: subtasks.length,
+              subtasksReported: 0,
+              subtasksApproved: 0,
+              tipoActividad: tipoActividad,
+              requierePlanAccion: requierePlanAccion,
+              planAccionObligatorio: planAccionObligatorio,
+              instrucciones: instrucciones,
+              criteriosCumplimiento: criteriosCumplimiento,
+            );
+            createdInstances.add(inst);
+            await _db.insertInstance(inst);
+          }
+
+          final plantName = _allPlants.where((p) => p.id == op.plantId).map((p) => p.nombre).firstOrNull ?? op.plantId;
+          await _pushNotification(
+            targetUserId: op.id,
+            targetPlantId: op.plantId,
+            title: 'Nuevas Actividades de Super Admin · $plantName',
+            body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
+            type: 'corporate_assignment',
+          );
+          continue;
+        }
         for (final d in diasList) {
           final inst = ActivityInstance(
             activityId: actId,
@@ -1982,6 +2031,18 @@ class StandardWorkProvider with ChangeNotifier {
     } catch (e) {
       debugPrint('Error creando plan cloud: $e');
     }
+    if (_currentUser != null && !_currentUser!.isPlantAdmin && !_currentUser!.isSuperAdmin) {
+      final plantAdmins = _allUsers.where((u) => u.isPlantAdmin && u.plantId == plantId).toList();
+      for (final admin in plantAdmins) {
+        await _pushNotification(
+          targetUserId: admin.id,
+          targetPlantId: plantId,
+          title: 'Nuevo Plan de Acción · ${_currentUser!.nombre}',
+          body: '${_currentUser!.nombre} registró el plan: "$plan" (Resp: $responsable).',
+          type: 'assignment',
+        );
+      }
+    }
     await refreshData();
     return id;
   }
@@ -2132,6 +2193,18 @@ class StandardWorkProvider with ChangeNotifier {
       );
     }).toList();
     await SafePrefs.instance.setStringList('track60_read_notif_keys', readSet.toList());
+    notifyListeners();
+  }
+
+  /// Oculta/limpia las notificaciones ya leídas para mantener la bandeja limpia
+  Future<void> dismissReadNotifications() async {
+    final existing = (await SafePrefs.instance.getStringList('track60_dismissed_notif_keys')) ?? [];
+    final dismissedSet = existing.toSet();
+    for (final n in _notifications.where((n) => n.isRead)) {
+      dismissedSet.add('${n.title}::${n.body}');
+    }
+    await SafePrefs.instance.setStringList('track60_dismissed_notif_keys', dismissedSet.toList());
+    _notifications = _notifications.where((n) => !n.isRead).toList();
     notifyListeners();
   }
 
@@ -2430,21 +2503,14 @@ class StandardWorkProvider with ChangeNotifier {
     String? evidencia,
   }) async {
     if (_currentUser == null) return;
-
-    final p = ProPlanModel(
+    await createProPlan(
       plantId: _currentUser!.plantId,
       plan: plan,
       responsable: responsable,
       area: area,
       fechaCompromiso: fechaCompromiso,
       comentarios: comentarios,
-      evidencia: evidencia,
-      creadoPor: _currentUser!.nombre,
-      fechaCreacion: DateTime.now(),
     );
-
-    await _db.insertProPlan(p);
-    await refreshData();
   }
 
 

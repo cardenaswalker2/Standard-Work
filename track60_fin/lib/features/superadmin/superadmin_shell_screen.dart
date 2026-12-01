@@ -11,6 +11,7 @@ import '../../core/theme/app_theme.dart';
 import '../login/login_screen.dart';
 import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
+import '../../core/widgets/notifications_sheet.dart';
 
 class SuperAdminShellScreen extends StatefulWidget {
   const SuperAdminShellScreen({super.key});
@@ -235,6 +236,46 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                                   ],
                                 ),
                               ),
+                              Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  _headerIconBtn(
+                                    tooltip: 'Notificaciones',
+                                    icon: Icons.notifications_outlined,
+                                    onPressed: () {
+                                      showModalBottomSheet(
+                                        context: context,
+                                        isScrollControlled: true,
+                                        backgroundColor: Colors.transparent,
+                                        builder: (_) => NotificationsSheet(
+                                          notifications: provider.notifications,
+                                          onMarkAsRead: (id) => provider.markNotificationAsRead(id),
+                                          onMarkAllAsRead: () => provider.markAllNotificationsAsRead(),
+                                        ),
+                                      );
+                                    },
+                                  ),
+                                  if (provider.unreadNotificationsCount > 0)
+                                    Positioned(
+                                      right: -2,
+                                      top: -2,
+                                      child: IgnorePointer(
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                                          decoration: BoxDecoration(
+                                            color: const Color(0xFFFF3B30),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            provider.unreadNotificationsCount > 99 ? '99+' : '${provider.unreadNotificationsCount}',
+                                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(width: 6),
                               _headerIconBtn(
                                 tooltip: 'Guía',
                                 icon: Icons.help_outline_rounded,
@@ -4714,10 +4755,15 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       final allPlants = provider.allPlants;
                       final validPlant = (['ALL', ...allPlants.map((p) => p.id)].contains(_targetPlanta)) ? _targetPlanta : 'ALL';
                       final selectableUsers = provider.allUsers.where((u) {
-                        if (!u.isOperator && !u.isSupervisor) return false;
+                        if (!u.isPlantAdmin && !u.isOperator && !u.isSupervisor) return false;
                         if (validPlant != 'ALL' && u.plantId != validPlant) return false;
                         return true;
-                      }).toList();
+                      }).toList()
+                        ..sort((a, b) {
+                          if (a.isPlantAdmin != b.isPlantAdmin) return a.isPlantAdmin ? -1 : 1;
+                          if (a.isSupervisor != b.isSupervisor) return a.isSupervisor ? -1 : 1;
+                          return a.nombre.compareTo(b.nombre);
+                        });
                       final validUser = (['ALL', ...selectableUsers.map((u) => u.id)].contains(_targetUserId)) ? _targetUserId : 'ALL';
 
                       return Column(
@@ -4755,11 +4801,14 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                               fillColor: Colors.white,
                             ),
                             items: [
-                              const DropdownMenuItem(value: 'ALL', child: Text('Todos en la planta seleccionada', overflow: TextOverflow.ellipsis, maxLines: 1)),
-                              ...selectableUsers.map((u) => DropdownMenuItem(
-                                    value: u.id,
-                                    child: Text('${u.nombre} (${u.isSupervisor ? 'Supervisor' : 'Operador'} · ${u.plantId})', overflow: TextOverflow.ellipsis, maxLines: 1),
-                                  )),
+                              const DropdownMenuItem(value: 'ALL', child: Text('Administrador de Planta (para asignar a su equipo)', overflow: TextOverflow.ellipsis, maxLines: 1)),
+                              ...selectableUsers.map((u) {
+                                final roleTag = u.isPlantAdmin ? 'Admin de Planta' : (u.isSupervisor ? 'Supervisor' : 'Operador');
+                                return DropdownMenuItem(
+                                  value: u.id,
+                                  child: Text('${u.nombre} ($roleTag · ${u.plantId})', overflow: TextOverflow.ellipsis, maxLines: 1),
+                                );
+                              }),
                             ],
                             onChanged: (val) => setState(() => _targetUserId = val ?? 'ALL'),
                           ),

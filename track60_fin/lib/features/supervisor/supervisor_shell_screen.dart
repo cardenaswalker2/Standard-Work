@@ -9,6 +9,7 @@ import '../../core/widgets/activity_subtasks_modal.dart';
 import '../../core/widgets/collaborator_profile_modal.dart';
 import '../../core/widgets/help_guide_modal.dart';
 import '../../core/widgets/meeting_record_dialog.dart';
+import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/role_indicadores_view.dart';
 import '../../data/models/app_models.dart';
 import '../../data/services/excel_service.dart';
@@ -695,6 +696,45 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
             tooltip: 'Ronda Gemba 5S',
             icon: Icons.checklist_rtl_rounded,
             onPressed: () => _showGemba5SModal(context),
+          ),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _headerIconButton(
+                tooltip: 'Notificaciones',
+                icon: Icons.notifications_outlined,
+                onPressed: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => NotificationsSheet(
+                      notifications: provider.notifications,
+                      onMarkAsRead: (id) => provider.markNotificationAsRead(id),
+                      onMarkAllAsRead: () => provider.markAllNotificationsAsRead(),
+                    ),
+                  );
+                },
+              ),
+              if (provider.unreadNotificationsCount > 0)
+                Positioned(
+                  right: 0,
+                  top: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFF3B30),
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        provider.unreadNotificationsCount > 99 ? '99+' : '${provider.unreadNotificationsCount}',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           _headerIconButton(
             tooltip: 'Guía de Uso',

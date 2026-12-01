@@ -108,8 +108,12 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
           comentarios: _comentariosCtrl.text.trim(),
         );
       } else {
+        final instPlant = widget.instance?.plantId;
+        final resolvedPlant = (instPlant != null && instPlant.isNotEmpty && instPlant != 'ALL')
+            ? instPlant
+            : (user?.plantId != null && user!.plantId.isNotEmpty && user.plantId != 'ALL' ? user.plantId : 'PL-EXTRUSA');
         await provider.createProPlan(
-          plantId: widget.instance?.plantId ?? user?.plantId ?? 'PL-EXTRUSA',
+          plantId: resolvedPlant,
           plan: _descCtrl.text.trim(),
           responsable: _respCtrl.text.trim(),
           area: widget.instance?.area ?? user?.area ?? 'Operaciones',
