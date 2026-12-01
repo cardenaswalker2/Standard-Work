@@ -642,13 +642,32 @@ class StandardWorkProvider with ChangeNotifier {
 
   // --- CARGA DE DATOS ---
 
+  bool _isRefreshing = false;
+
   Future<void> refreshData() async {
-    if (_currentUser == null) return;
-    _isLoading = true;
-    notifyListeners();
-    await _loadUserData();
-    _isLoading = false;
-    notifyListeners();
+    if (_currentUser == null || _isRefreshing) return;
+    _isRefreshing = true;
+    final hadData = _allUsers.isNotEmpty || _activities.isNotEmpty || _instances.isNotEmpty;
+    if (!hadData) {
+      _isLoading = true;
+      notifyListeners();
+    }
+    try {
+      await _loadUserData();
+    } finally {
+      _isLoading = false;
+      _isRefreshing = false;
+      notifyListeners();
+    }
+  }
+
+  Future<dynamic> _safeCloudGet(String path) async {
+    try {
+      return await ApiClient.instance.get(path);
+    } catch (e) {
+      debugPrint('Error cargando $path cloud: $e');
+      return null;
+    }
   }
 
   Future<void> _loadUserData() async {
@@ -660,364 +679,302 @@ class StandardWorkProvider with ChangeNotifier {
       _corporateCategories = List<String>.from((await prefs.getStringList('track60_corporate_categories')) ?? []);
     } catch (_) {}
 
-    List<UserProfile> loadedUsers = [];
-    try {
-      loadedUsers = await _db.getAllUsers();
-    } catch (e) {
-      debugPrint('Error cargando users locales: $e');
-    }
-    try {
-      final token = await ApiClient.instance.getAccessToken();
-      if (token != null && token.isNotEmpty) {
-        final cloudUsers = await ApiClient.instance.get('/users');
-        if (cloudUsers is List && cloudUsers.isNotEmpty) {
-          loadedUsers = cloudUsers.whereType<Map>().map((item) {
-            final m = Map<String, dynamic>.from(item);
-            return UserProfile(
-              id: m['id']?.toString() ?? '',
-              cedula: m['cedula']?.toString() ?? '',
-              nombre: m['nombre']?.toString() ?? '',
-              cargo: m['cargo']?.toString() ?? '',
-              area: m['area']?.toString() ?? '',
-              iniciales: m['iniciales']?.toString() ?? 'US',
-              email: m['email']?.toString() ?? '',
-              activo: m['activo'] != false,
-              rol: m['rol']?.toString() ?? 'operador',
-              plantId: m['plantId']?.toString() ?? 'PL-EXTRUSA',
-            );
-          }).toList();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error cargando users cloud: $e');
+    final hasToken = await _hasCloudToken();
+    final plantIdFilter = _currentUser!.isSuperAdmin ? null : _currentUser!.plantId;
+    final targetPlantForInst = _currentUser!.isSuperAdmin ? 'ALL' : _currentUser!.plantId;
+    final plansQuery = plantIdFilter != null ? '?plantId=$plantIdFilter' : '';
+
+    // Ejecutar peticiones locales y en la nube EN PARALELO para eliminar el lag
+    final localUsersFuture = _db.getAllUsers().catchError((_) => <UserProfile>[]);
+    final localPlantsFuture = _db.getAllPlants().catchError((_) => <PlantModel>[]);
+    final localAuditFuture = _db.getAuditLogs().catchError((_) => <AuditLogModel>[]);
+    final localPhotoStdFuture = _db.getPlantPhotoStandards(plantId: plantIdFilter).catchError((_) => <PlantPhotoStandardModel>[]);
+    final localExtraFuture = _db.getExtraTaskRequests(plantId: plantIdFilter).catchError((_) => <ExtraTaskRequestModel>[]);
+    final localMeetingsFuture = _db.getMeetingRecords(plantId: plantIdFilter).catchError((_) => <MeetingRecordModel>[]);
+    final localNotifsFuture = _db.getNotificationsForUser(_currentUser!.id).catchError((_) => <NotificationModel>[]);
+
+    final cloudFutures = hasToken
+        ? Future.wait<dynamic>([
+            _safeCloudGet('/users'),
+            _safeCloudGet('/plants'),
+            _safeCloudGet('/config/catalogs'),
+            _safeCloudGet('/activities'),
+            _safeCloudGet('/activities/subtasks'),
+            _safeCloudGet('/action-plans$plansQuery'),
+            _safeCloudGet('/templates'),
+            _cloudInstancesSyncOk
+                ? _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$_currentWeekKey')
+                : Future.value(null),
+            _safeCloudGet('/notifications'),
+          ])
+        : Future.value(List<dynamic>.filled(9, null));
+
+    final results = await Future.wait<dynamic>([
+      localUsersFuture,
+      localPlantsFuture,
+      localAuditFuture,
+      localPhotoStdFuture,
+      localExtraFuture,
+      localMeetingsFuture,
+      localNotifsFuture,
+      cloudFutures,
+    ]);
+
+    List<UserProfile> loadedUsers = results[0] as List<UserProfile>;
+    List<PlantModel> loadedPlants = results[1] as List<PlantModel>;
+    _auditLogs = results[2] as List<AuditLogModel>;
+    _photoStandards = results[3] as List<PlantPhotoStandardModel>;
+    _extraTaskRequests = results[4] as List<ExtraTaskRequestModel>;
+    _meetingRecords = results[5] as List<MeetingRecordModel>;
+    final localNotifs = results[6] as List<NotificationModel>;
+    final cloudResList = results[7] as List<dynamic>;
+
+    final cloudUsers = cloudResList[0];
+    final cloudPlants = cloudResList[1];
+    final catalogs = cloudResList[2];
+    final cloudActs = cloudResList[3];
+    final cloudSubs = cloudResList[4];
+    final cloudPlans = cloudResList[5];
+    final cloudTpls = cloudResList[6];
+    final cloudInsts = cloudResList[7];
+    final cloudNotifsRes = cloudResList[8];
+
+    if (cloudUsers is List && cloudUsers.isNotEmpty) {
+      loadedUsers = cloudUsers.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        return UserProfile(
+          id: m['id']?.toString() ?? '',
+          cedula: m['cedula']?.toString() ?? '',
+          nombre: m['nombre']?.toString() ?? '',
+          cargo: m['cargo']?.toString() ?? '',
+          area: m['area']?.toString() ?? '',
+          iniciales: m['iniciales']?.toString() ?? 'US',
+          email: m['email']?.toString() ?? '',
+          activo: m['activo'] != false,
+          rol: m['rol']?.toString() ?? 'operador',
+          plantId: m['plantId']?.toString() ?? 'PL-EXTRUSA',
+        );
+      }).toList();
     }
     _allUsers = loadedUsers.isNotEmpty ? loadedUsers : [_currentUser!];
 
-    List<PlantModel> loadedPlants = [];
-    try {
-      loadedPlants = await _db.getAllPlants();
-    } catch (e) {
-      debugPrint('Error cargando plants locales: $e');
-    }
-    try {
-      final token = await ApiClient.instance.getAccessToken();
-      if (token != null && token.isNotEmpty) {
-        final cloudPlants = await ApiClient.instance.get('/plants');
-        if (cloudPlants is List && cloudPlants.isNotEmpty) {
-          loadedPlants = cloudPlants.whereType<Map>().map((item) {
-            final m = Map<String, dynamic>.from(item);
-            return PlantModel(
-              id: m['id']?.toString() ?? '',
-              codigo: m['codigo']?.toString() ?? m['id']?.toString() ?? '',
-              nombre: m['nombre']?.toString() ?? '',
-              ubicacion: m['ubicacion']?.toString() ?? '',
-              adminId: m['adminId']?.toString() ?? '',
-              activa: m['activa'] != false,
-            );
-          }).toList();
-        }
-      }
-    } catch (e) {
-      debugPrint('Error cargando plants cloud: $e');
+    if (cloudPlants is List && cloudPlants.isNotEmpty) {
+      loadedPlants = cloudPlants.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        return PlantModel(
+          id: m['id']?.toString() ?? '',
+          codigo: m['codigo']?.toString() ?? m['id']?.toString() ?? '',
+          nombre: m['nombre']?.toString() ?? '',
+          ubicacion: m['ubicacion']?.toString() ?? '',
+          adminId: m['adminId']?.toString() ?? '',
+          activa: m['activa'] != false,
+        );
+      }).toList();
     }
     _allPlants = loadedPlants;
 
-    final hasToken = await _hasCloudToken();
-
-    if (hasToken) {
+    if (catalogs is Map) {
       try {
         final prefs = SafePrefs.instance;
-        final catalogs = await ApiClient.instance.get('/config/catalogs');
-        if (catalogs is Map) {
-          final m = Map<String, dynamic>.from(catalogs);
-          if (m['areas'] is List) {
-            _corporateAreas = (m['areas'] as List).map((e) => e.toString()).toList();
-            await prefs.setStringList('track60_corporate_areas', _corporateAreas);
-          }
-          if (m['categories'] is List) {
-            _corporateCategories = (m['categories'] as List).map((e) => e.toString()).toList();
-            await prefs.setStringList('track60_corporate_categories', _corporateCategories);
-          }
+        final m = Map<String, dynamic>.from(catalogs);
+        if (m['areas'] is List) {
+          _corporateAreas = (m['areas'] as List).map((e) => e.toString()).toList();
+          await prefs.setStringList('track60_corporate_areas', _corporateAreas);
         }
-      } catch (e) {
-        debugPrint('Error cargando catalogs cloud: $e');
-      }
+        if (m['categories'] is List) {
+          _corporateCategories = (m['categories'] as List).map((e) => e.toString()).toList();
+          await prefs.setStringList('track60_corporate_categories', _corporateCategories);
+        }
+      } catch (_) {}
     }
 
-    try {
-      bool loadedFromCloud = false;
-      if (hasToken) {
-        try {
-          final cloudActs = await ApiClient.instance.get('/activities');
-          if (cloudActs is List) {
-            _remoteActivityIds.clear();
-            _activities = cloudActs.whereType<Map>().map((item) {
-              final m = Map<String, dynamic>.from(item);
-              final rId = m['id']?.toString() ?? '';
-              final intId = _stableIntId(rId);
-              if (rId.isNotEmpty) _remoteActivityIds[intId] = rId;
-              return ActivityModel(
-                id: intId,
-                plantId: m['plantId']?.toString() ?? 'ALL',
-                userId: m['userId']?.toString() ?? 'ALL',
-                nombre: m['nombre']?.toString() ?? '',
-                descripcion: m['descripcion']?.toString() ?? '',
-                area: m['area']?.toString() ?? 'General',
-                category: m['category']?.toString() ?? 'General',
-                timeStart: m['timeStart']?.toString() ?? '08:00',
-                timeEnd: m['timeEnd']?.toString() ?? '09:00',
-                fija: m['fija'] == true,
-                dias: m['dias']?.toString() ?? '1,2,3,4,5',
-                prioridad: m['prioridad']?.toString() ?? 'Media',
-                reqFoto: m['reqFoto'] == true,
-                reqMedicion: m['reqMedicion'] == true,
-                reqComentario: m['reqComentario'] == true,
-                esGlobal: m['esGlobal'] == true,
-                tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
-                requierePlanAccion: m['requierePlanAccion'] == true,
-                planAccionObligatorio: m['planAccionObligatorio'] == true,
-                instrucciones: m['instrucciones']?.toString() ?? '',
-                criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
-              );
-            }).toList();
-            loadedFromCloud = true;
-          }
-        } catch (e) {
-          debugPrint('Error cargando activities cloud: $e');
-        }
-      }
-      if (!loadedFromCloud) {
-        _activities = await _db.getAllActivities();
-      }
-    } catch (e) {
-      debugPrint('Error cargando activities: $e');
-      _activities = [];
-    }
-
-    if (hasToken) {
+    if (cloudActs is List) {
+      _remoteActivityIds.clear();
+      _activities = cloudActs.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        final rId = m['id']?.toString() ?? '';
+        final intId = _stableIntId(rId);
+        if (rId.isNotEmpty) _remoteActivityIds[intId] = rId;
+        return ActivityModel(
+          id: intId,
+          plantId: m['plantId']?.toString() ?? 'ALL',
+          userId: m['userId']?.toString() ?? 'ALL',
+          nombre: m['nombre']?.toString() ?? '',
+          descripcion: m['descripcion']?.toString() ?? '',
+          area: m['area']?.toString() ?? 'General',
+          category: m['category']?.toString() ?? 'General',
+          timeStart: m['timeStart']?.toString() ?? '08:00',
+          timeEnd: m['timeEnd']?.toString() ?? '09:00',
+          fija: m['fija'] == true,
+          dias: m['dias']?.toString() ?? '1,2,3,4,5',
+          prioridad: m['prioridad']?.toString() ?? 'Media',
+          reqFoto: m['reqFoto'] == true,
+          reqMedicion: m['reqMedicion'] == true,
+          reqComentario: m['reqComentario'] == true,
+          esGlobal: m['esGlobal'] == true,
+          tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
+          requierePlanAccion: m['requierePlanAccion'] == true,
+          planAccionObligatorio: m['planAccionObligatorio'] == true,
+          instrucciones: m['instrucciones']?.toString() ?? '',
+          criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+        );
+      }).toList();
+    } else {
       try {
-        final cloudSubs = await ApiClient.instance.get('/activities/subtasks');
-        if (cloudSubs is List) {
-          _cloudSubtasksByActivity.clear();
-          for (final item in cloudSubs.whereType<Map>()) {
-            final m = Map<String, dynamic>.from(item);
-            final actRemoteId = m['activityId']?.toString() ?? '';
-            final actIntId = _stableIntId(actRemoteId);
-            final sub = ActivitySubtaskModel(
-              id: _stableIntId(m['id']?.toString() ?? '${actIntId}_${m['orden'] ?? 0}'),
-              activityId: actIntId,
-              orden: (m['orden'] as num?)?.toInt() ?? 1,
-              nombre: m['nombre']?.toString() ?? '',
-              descripcion: m['descripcion']?.toString() ?? '',
-              instruccion: m['instruccion']?.toString() ?? '',
-              esObligatoria: m['esObligatoria'] != false,
-              requiereFoto: m['requiereFoto'] == true,
-              requiereComentario: m['requiereComentario'] == true,
-              requiereMedicion: m['requiereMedicion'] == true,
-              unidadMedida: m['unidadMedida']?.toString() ?? '',
-              valorMinimo: (m['valorMinimo'] as num?)?.toDouble(),
-              valorMaximo: (m['valorMaximo'] as num?)?.toDouble(),
-            );
-            _cloudSubtasksByActivity.putIfAbsent(actIntId, () => []).add(sub);
-          }
-        }
-      } catch (e) {
-        debugPrint('Error cargando subtasks cloud: $e');
+        _activities = await _db.getAllActivities();
+      } catch (_) {
+        _activities = [];
       }
     }
 
-    try {
-      _auditLogs = await _db.getAuditLogs();
-    } catch (e) {
-      debugPrint('Error cargando auditLogs: $e');
-      _auditLogs = [];
+    if (cloudSubs is List) {
+      _cloudSubtasksByActivity.clear();
+      for (final item in cloudSubs.whereType<Map>()) {
+        final m = Map<String, dynamic>.from(item);
+        final actRemoteId = m['activityId']?.toString() ?? '';
+        final actIntId = _stableIntId(actRemoteId);
+        final sub = ActivitySubtaskModel(
+          id: _stableIntId(m['id']?.toString() ?? '${actIntId}_${m['orden'] ?? 0}'),
+          activityId: actIntId,
+          orden: (m['orden'] as num?)?.toInt() ?? 1,
+          nombre: m['nombre']?.toString() ?? '',
+          descripcion: m['descripcion']?.toString() ?? '',
+          instruccion: m['instruccion']?.toString() ?? '',
+          esObligatoria: m['esObligatoria'] != false,
+          requiereFoto: m['requiereFoto'] == true,
+          requiereComentario: m['requiereComentario'] == true,
+          requiereMedicion: m['requiereMedicion'] == true,
+          unidadMedida: m['unidadMedida']?.toString() ?? '',
+          valorMinimo: (m['valorMinimo'] as num?)?.toDouble(),
+          valorMaximo: (m['valorMaximo'] as num?)?.toDouble(),
+        );
+        _cloudSubtasksByActivity.putIfAbsent(actIntId, () => []).add(sub);
+      }
     }
 
-    final plantIdFilter = _currentUser!.isSuperAdmin ? null : _currentUser!.plantId;
-
-    try {
-      bool loadedPlansFromCloud = false;
-      if (hasToken) {
-        try {
-          final query = plantIdFilter != null ? '?plantId=$plantIdFilter' : '';
-          final cloudPlans = await ApiClient.instance.get('/action-plans$query');
-          if (cloudPlans is List) {
-            _remotePlanIds.clear();
-            _proPlans = cloudPlans.whereType<Map>().map((item) {
-              final m = Map<String, dynamic>.from(item);
-              final rId = m['id']?.toString() ?? '';
-              final intId = _stableIntId(rId);
-              if (rId.isNotEmpty) _remotePlanIds[intId] = rId;
-              return ProPlanModel(
-                id: intId,
-                plantId: m['plantId']?.toString() ?? '',
-                plan: m['plan']?.toString() ?? '',
-                responsable: m['responsable']?.toString() ?? '',
-                area: m['area']?.toString() ?? 'General',
-                fechaCompromiso: m['fechaCompromiso']?.toString() ?? '',
-                estado: m['estado']?.toString() ?? 'Pendiente',
-                porcentajeAvance: (m['porcentajeAvance'] as num?)?.toDouble() ?? 0.0,
-                comentarios: m['comentarios']?.toString() ?? '',
-                evidencia: m['evidencia']?.toString() ?? '',
-                creadoPor: m['creadoPor']?.toString() ?? 'Admin',
-                fechaCreacion: m['fechaCreacion'] != null
-                    ? DateTime.tryParse(m['fechaCreacion'].toString()) ?? DateTime.now()
-                    : DateTime.now(),
-                activityInstanceId: m['activityInstanceId'] != null ? _stableIntId(m['activityInstanceId'].toString()) : null,
-                activityId: m['activityId'] != null ? _stableIntId(m['activityId'].toString()) : null,
-                activityNombre: m['activityNombre']?.toString(),
-                descripcionSituacion: m['descripcionSituacion']?.toString(),
-                requiereRevision: m['requiereRevision'] == true,
-              );
-            }).toList();
-            loadedPlansFromCloud = true;
-          }
-        } catch (e) {
-          debugPrint('Error cargando action-plans cloud: $e');
-        }
-      }
-      if (!loadedPlansFromCloud) {
+    if (cloudPlans is List) {
+      _remotePlanIds.clear();
+      _proPlans = cloudPlans.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        final rId = m['id']?.toString() ?? '';
+        final intId = _stableIntId(rId);
+        if (rId.isNotEmpty) _remotePlanIds[intId] = rId;
+        return ProPlanModel(
+          id: intId,
+          plantId: m['plantId']?.toString() ?? '',
+          plan: m['plan']?.toString() ?? '',
+          responsable: m['responsable']?.toString() ?? '',
+          area: m['area']?.toString() ?? 'General',
+          fechaCompromiso: m['fechaCompromiso']?.toString() ?? '',
+          estado: m['estado']?.toString() ?? 'Pendiente',
+          porcentajeAvance: (m['porcentajeAvance'] as num?)?.toDouble() ?? 0.0,
+          comentarios: m['comentarios']?.toString() ?? '',
+          evidencia: m['evidencia']?.toString() ?? '',
+          creadoPor: m['creadoPor']?.toString() ?? 'Admin',
+          fechaCreacion: m['fechaCreacion'] != null
+              ? DateTime.tryParse(m['fechaCreacion'].toString()) ?? DateTime.now()
+              : DateTime.now(),
+          activityInstanceId: m['activityInstanceId'] != null ? _stableIntId(m['activityInstanceId'].toString()) : null,
+          activityId: m['activityId'] != null ? _stableIntId(m['activityId'].toString()) : null,
+          activityNombre: m['activityNombre']?.toString(),
+          descripcionSituacion: m['descripcionSituacion']?.toString(),
+          requiereRevision: m['requiereRevision'] == true,
+        );
+      }).toList();
+    } else {
+      try {
         _proPlans = await _db.getProPlans(plantId: plantIdFilter);
+      } catch (_) {
+        _proPlans = [];
       }
-    } catch (e) {
-      debugPrint('Error cargando proPlans: $e');
-      _proPlans = [];
     }
 
-    try {
-      _photoStandards = await _db.getPlantPhotoStandards(plantId: plantIdFilter);
-    } catch (e) {
-      debugPrint('Error cargando photoStandards: $e');
-      _photoStandards = [];
-    }
-
-    try {
-      _extraTaskRequests = await _db.getExtraTaskRequests(plantId: plantIdFilter);
-    } catch (e) {
-      debugPrint('Error cargando extraTaskRequests: $e');
-      _extraTaskRequests = [];
-    }
-
-    try {
-      _meetingRecords = await _db.getMeetingRecords(plantId: plantIdFilter);
-    } catch (e) {
-      debugPrint('Error cargando meetingRecords: $e');
-      _meetingRecords = [];
-    }
-
-    try {
-      bool loadedTemplatesFromCloud = false;
-      if (hasToken) {
-        try {
-          final cloudTpls = await ApiClient.instance.get('/templates');
-          if (cloudTpls is List) {
-            _remoteTemplateIds.clear();
-            _templates = cloudTpls.whereType<Map>().map((item) {
-              final m = Map<String, dynamic>.from(item);
-              final rId = m['id']?.toString() ?? '';
-              final intId = _stableIntId(rId);
-              if (rId.isNotEmpty) _remoteTemplateIds[intId] = rId;
-              return ActivityTemplateModel(
-                id: intId,
-                nombre: m['nombre']?.toString() ?? '',
-                descripcion: m['descripcion']?.toString() ?? '',
-                area: m['area']?.toString() ?? 'Producción',
-                category: m['category']?.toString() ?? 'Operación',
-                prioridad: m['prioridad']?.toString() ?? 'Alta',
-                fija: m['fija'] == true,
-                reqFoto: m['reqFoto'] == true,
-                reqMedicion: m['reqMedicion'] == true,
-                reqComentario: m['reqComentario'] != false,
-                tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
-                requierePlanAccion: m['requierePlanAccion'] == true,
-                planAccionObligatorio: m['planAccionObligatorio'] == true,
-                instrucciones: m['instrucciones']?.toString() ?? '',
-                criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
-                subtareasJson: m['subtareasJson']?.toString() ?? '[]',
-                fechaCreacion: m['createdAt']?.toString() ?? DateTime.now().toIso8601String(),
-              );
-            }).toList();
-            loadedTemplatesFromCloud = true;
-          }
-        } catch (e) {
-          debugPrint('Error cargando templates cloud: $e');
-        }
-      }
-      if (!loadedTemplatesFromCloud) {
+    if (cloudTpls is List) {
+      _remoteTemplateIds.clear();
+      _templates = cloudTpls.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        final rId = m['id']?.toString() ?? '';
+        final intId = _stableIntId(rId);
+        if (rId.isNotEmpty) _remoteTemplateIds[intId] = rId;
+        return ActivityTemplateModel(
+          id: intId,
+          nombre: m['nombre']?.toString() ?? '',
+          descripcion: m['descripcion']?.toString() ?? '',
+          area: m['area']?.toString() ?? 'Producción',
+          category: m['category']?.toString() ?? 'Operación',
+          prioridad: m['prioridad']?.toString() ?? 'Alta',
+          fija: m['fija'] == true,
+          reqFoto: m['reqFoto'] == true,
+          reqMedicion: m['reqMedicion'] == true,
+          reqComentario: m['reqComentario'] != false,
+          tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
+          requierePlanAccion: m['requierePlanAccion'] == true,
+          planAccionObligatorio: m['planAccionObligatorio'] == true,
+          instrucciones: m['instrucciones']?.toString() ?? '',
+          criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+          subtareasJson: m['subtareasJson']?.toString() ?? '[]',
+          fechaCreacion: m['createdAt']?.toString() ?? DateTime.now().toIso8601String(),
+        );
+      }).toList();
+    } else {
+      try {
         _templates = await _db.getAllTemplates();
+      } catch (_) {
+        _templates = [];
       }
-    } catch (e) {
-      debugPrint('Error cargando templates: $e');
-      _templates = [];
     }
 
     // Planta actual e instancias
-    try {
-      if (_currentUser!.isSuperAdmin) {
-        _currentPlant = _allPlants.isNotEmpty ? _allPlants.first : null;
-      } else {
-        try {
-          _currentPlant = _allPlants.firstWhere((p) => p.id == _currentUser!.plantId);
-        } catch (_) {
-          _currentPlant = null;
-        }
-      }
+    if (_currentUser!.isSuperAdmin) {
+      _currentPlant = _allPlants.isNotEmpty ? _allPlants.first : null;
+    } else {
+      _currentPlant = _allPlants.where((p) => p.id == _currentUser!.plantId).firstOrNull;
+    }
 
-      bool loadedInstancesFromCloud = false;
-      if (hasToken && _cloudInstancesSyncOk) {
-        try {
-          final targetPlant = _currentUser!.isSuperAdmin ? 'ALL' : _currentUser!.plantId;
-          final cloudInsts = await ApiClient.instance.get('/activities/instances?plantId=$targetPlant&weekKey=$_currentWeekKey');
-          if (cloudInsts is List && (cloudInsts.isNotEmpty || _activities.isEmpty)) {
-            _remoteInstanceIds.clear();
-            _instances = cloudInsts.whereType<Map>().map((item) {
-              final m = Map<String, dynamic>.from(item);
-              final rId = m['id']?.toString() ?? '';
-              final intId = _stableIntId(rId);
-              if (rId.isNotEmpty) _remoteInstanceIds[intId] = rId;
-              final actRemoteId = m['activityId']?.toString() ?? '';
-              return ActivityInstance(
-                id: intId,
-                activityId: _stableIntId(actRemoteId),
-                userId: m['userId']?.toString() ?? 'UNASSIGNED',
-                plantId: m['plantId']?.toString() ?? targetPlant,
-                weekKey: m['weekKey']?.toString() ?? _currentWeekKey,
-                nombre: m['nombre']?.toString() ?? '',
-                descripcion: m['descripcion']?.toString() ?? '',
-                area: m['area']?.toString() ?? 'General',
-                category: m['category']?.toString() ?? 'General',
-                timeStart: m['timeStart']?.toString() ?? '08:00',
-                timeEnd: m['timeEnd']?.toString() ?? '09:00',
-                prioridad: m['prioridad']?.toString() ?? 'Media',
-                day: (m['day'] as num?)?.toInt() ?? 1,
-                orig: (m['orig'] as num?)?.toInt() ?? ((m['day'] as num?)?.toInt() ?? 1),
-                fija: m['fija'] == true,
-                done: m['done'] == true,
-                state: m['state']?.toString() ?? 'Pendiente',
-                completedAt: m['completedAt'] != null ? DateTime.tryParse(m['completedAt'].toString()) : null,
-                observaciones: m['observaciones']?.toString(),
-                motivoNoRealizada: m['motivoNoRealizada']?.toString(),
-                subtasksTotal: (m['subtasksTotal'] as num?)?.toInt() ?? 0,
-                subtasksReported: (m['subtasksReported'] as num?)?.toInt() ?? 0,
-                subtasksApproved: (m['subtasksApproved'] as num?)?.toInt() ?? 0,
-                tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
-                requierePlanAccion: m['requierePlanAccion'] == true,
-                planAccionObligatorio: m['planAccionObligatorio'] == true,
-                instrucciones: m['instrucciones']?.toString() ?? '',
-                criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
-                reqFoto: m['reqFoto'] == true,
-                reqMedicion: m['reqMedicion'] == true,
-                reqComentario: m['reqComentario'] == true,
-              );
-            }).toList();
-            loadedInstancesFromCloud = true;
-          }
-        } catch (e) {
-          debugPrint('Error cargando instances cloud: $e');
-        }
-      }
-
-      if (!loadedInstancesFromCloud) {
+    if (cloudInsts is List && (cloudInsts.isNotEmpty || _activities.isEmpty)) {
+      _remoteInstanceIds.clear();
+      _instances = cloudInsts.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        final rId = m['id']?.toString() ?? '';
+        final intId = _stableIntId(rId);
+        if (rId.isNotEmpty) _remoteInstanceIds[intId] = rId;
+        final actRemoteId = m['activityId']?.toString() ?? '';
+        return ActivityInstance(
+          id: intId,
+          activityId: _stableIntId(actRemoteId),
+          userId: m['userId']?.toString() ?? 'UNASSIGNED',
+          plantId: m['plantId']?.toString() ?? targetPlantForInst,
+          weekKey: m['weekKey']?.toString() ?? _currentWeekKey,
+          nombre: m['nombre']?.toString() ?? '',
+          descripcion: m['descripcion']?.toString() ?? '',
+          area: m['area']?.toString() ?? 'General',
+          category: m['category']?.toString() ?? 'General',
+          timeStart: m['timeStart']?.toString() ?? '08:00',
+          timeEnd: m['timeEnd']?.toString() ?? '09:00',
+          prioridad: m['prioridad']?.toString() ?? 'Media',
+          day: (m['day'] as num?)?.toInt() ?? 1,
+          orig: (m['orig'] as num?)?.toInt() ?? ((m['day'] as num?)?.toInt() ?? 1),
+          fija: m['fija'] == true,
+          done: m['done'] == true,
+          state: m['state']?.toString() ?? 'Pendiente',
+          completedAt: m['completedAt'] != null ? DateTime.tryParse(m['completedAt'].toString()) : null,
+          observaciones: m['observaciones']?.toString(),
+          motivoNoRealizada: m['motivoNoRealizada']?.toString(),
+          subtasksTotal: (m['subtasksTotal'] as num?)?.toInt() ?? 0,
+          subtasksReported: (m['subtasksReported'] as num?)?.toInt() ?? 0,
+          subtasksApproved: (m['subtasksApproved'] as num?)?.toInt() ?? 0,
+          tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
+          requierePlanAccion: m['requierePlanAccion'] == true,
+          planAccionObligatorio: m['planAccionObligatorio'] == true,
+          instrucciones: m['instrucciones']?.toString() ?? '',
+          criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+          reqFoto: m['reqFoto'] == true,
+          reqMedicion: m['reqMedicion'] == true,
+          reqComentario: m['reqComentario'] == true,
+        );
+      }).toList();
+    } else {
+      try {
         if (_currentUser!.isSuperAdmin) {
           _instances = await _db.getInstancesForPlant('ALL', _currentWeekKey);
         } else if (_currentUser!.isOperator) {
@@ -1025,38 +982,45 @@ class StandardWorkProvider with ChangeNotifier {
         } else {
           _instances = await _db.getInstancesForPlant(_currentUser!.plantId, _currentWeekKey);
         }
+      } catch (_) {
+        _instances = [];
       }
-    } catch (e) {
-      debugPrint('Error cargando instances: $e');
-      _instances = [];
     }
 
+    // Notificaciones filtradas por usuario / planta
     try {
-      final localNotifs = await _db.getNotificationsForUser(_currentUser!.id);
       final merged = <NotificationModel>[];
-      try {
-        final token = await ApiClient.instance.getAccessToken();
-        if (token != null && token.isNotEmpty) {
-          final cloudRes = await ApiClient.instance.get('/notifications');
-          if (cloudRes is List) {
-            for (final item in cloudRes.whereType<Map>()) {
-              final map = Map<String, dynamic>.from(item);
-              merged.add(NotificationModel(
-                id: map['id']?.hashCode,
-                userId: _currentUser!.id,
-                title: map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado',
-                body: map['mensaje']?.toString() ?? map['message']?.toString() ?? '',
-                type: (map['tipo']?.toString() ?? 'INFO').toLowerCase() == 'alert' ? 'alert' : 'corporate_assignment',
-                timestamp: map['createdAt'] != null
-                    ? DateTime.tryParse(map['createdAt'].toString())?.toLocal() ?? DateTime.now()
-                    : DateTime.now(),
-                isRead: map['leida'] == true,
-              ));
-            }
+      if (cloudNotifsRes is List) {
+        for (final item in cloudNotifsRes.whereType<Map>()) {
+          final map = Map<String, dynamic>.from(item);
+          final targetUid = map['userId']?.toString() ?? '';
+          final targetPid = map['plantId']?.toString() ?? '';
+          if (targetUid.isNotEmpty && targetUid != 'ALL' && targetUid != _currentUser!.id) {
+            continue;
           }
+          if (targetPid.isNotEmpty &&
+              targetPid != 'ALL' &&
+              !_currentUser!.isSuperAdmin &&
+              !_currentUser!.isUltraAdmin &&
+              targetPid != _currentUser!.plantId) {
+            continue;
+          }
+          final rawType = (map['tipo']?.toString() ?? map['type']?.toString() ?? 'INFO').toLowerCase();
+          final normType = rawType == 'alert'
+              ? 'alert'
+              : (rawType == 'assignment' ? 'assignment' : 'corporate_assignment');
+          merged.add(NotificationModel(
+            id: map['id']?.hashCode,
+            userId: _currentUser!.id,
+            title: map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado',
+            body: map['mensaje']?.toString() ?? map['message']?.toString() ?? '',
+            type: normType,
+            timestamp: map['createdAt'] != null
+                ? DateTime.tryParse(map['createdAt'].toString())?.toLocal() ?? DateTime.now()
+                : DateTime.now(),
+            isRead: map['leida'] == true,
+          ));
         }
-      } catch (e) {
-        debugPrint('Error cargando notifications cloud: $e');
       }
       for (final n in localNotifs) {
         final dup = merged.any((c) => c.title == n.title && c.body == n.body);
@@ -1384,9 +1348,14 @@ class StandardWorkProvider with ChangeNotifier {
   }) async {
     if (_currentUser == null || !_currentUser!.isSuperAdmin) return;
 
+    final resolvedPlants = (targetPlantIds != null && targetPlantIds.isNotEmpty && !targetPlantIds.contains('ALL'))
+        ? targetPlantIds
+        : (_allPlants.isNotEmpty ? _allPlants.map((p) => p.id).toList() : ['ALL']);
+    final activityPlantId = resolvedPlants.length == 1 ? resolvedPlants.first : 'ALL';
+
     // 1. Insertar actividad maestra corporativa
     final act = ActivityModel(
-      plantId: 'ALL',
+      plantId: activityPlantId,
       userId: 'ALL',
       nombre: nombre,
       descripcion: descripcion,
@@ -1418,30 +1387,21 @@ class StandardWorkProvider with ChangeNotifier {
       await _db.insertSubtask(s);
     }
 
-    // 3. Crear instancias para los destinatarios objetivo (fusionando usuarios de nube y locales)
+    // 3. Crear instancias: si SuperAdmin eligió usuario específico va directo a ese usuario;
+    // si eligió Planta(s), queda UNASSIGNED para que el Admin de Planta la asigne a su equipo.
     final dbUsers = await _db.getAllUsers();
     final Map<String, UserProfile> mergedUsers = {
       for (final u in dbUsers) u.id: u,
       for (final u in _allUsers) u.id: u,
     };
-    final operators = mergedUsers.values.where((u) {
-      if (targetUserIds != null && targetUserIds.isNotEmpty) {
-        return targetUserIds.contains(u.id);
-      }
-      if (!u.isOperator) return false;
-      if (targetPlantIds != null && targetPlantIds.isNotEmpty && !targetPlantIds.contains('ALL')) {
-        return targetPlantIds.contains(u.plantId);
-      }
-      return true;
-    }).toList();
+    final specificTargets = (targetUserIds != null && targetUserIds.isNotEmpty)
+        ? mergedUsers.values.where((u) => targetUserIds.contains(u.id)).toList()
+        : <UserProfile>[];
     final diasList = dias.split(',').map((s) => int.parse(s.trim())).toList();
     final createdInstances = <ActivityInstance>[];
 
-    if (operators.isEmpty) {
-      final fallbackPlants = (targetPlantIds != null && targetPlantIds.isNotEmpty && !targetPlantIds.contains('ALL'))
-          ? targetPlantIds
-          : (_allPlants.isNotEmpty ? _allPlants.map((p) => p.id).toList() : ['ALL']);
-      for (final pId in fallbackPlants) {
+    if (specificTargets.isEmpty) {
+      for (final pId in resolvedPlants) {
         for (final d in diasList) {
           final inst = ActivityInstance(
             activityId: actId,
@@ -1472,50 +1432,71 @@ class StandardWorkProvider with ChangeNotifier {
           createdInstances.add(inst);
           await _db.insertInstance(inst);
         }
-      }
-    }
 
-    for (final op in operators) {
-      for (final d in diasList) {
-        final inst = ActivityInstance(
-          activityId: actId,
-          userId: op.id,
-          plantId: op.plantId,
-          weekKey: _currentWeekKey,
-          nombre: nombre,
-          descripcion: descripcion,
-          area: area,
-          category: category,
-          timeStart: timeStart,
-          timeEnd: timeEnd,
-          prioridad: prioridad,
-          day: d,
-          orig: d,
-          fija: fija,
-          done: false,
-          state: 'Pendiente',
-          subtasksTotal: subtasks.length,
-          subtasksReported: 0,
-          subtasksApproved: 0,
-          tipoActividad: tipoActividad,
-          requierePlanAccion: requierePlanAccion,
-          planAccionObligatorio: planAccionObligatorio,
-          instrucciones: instrucciones,
-          criteriosCumplimiento: criteriosCumplimiento,
+        // Notificar al Admin de Planta correspondiente
+        final plantName = _allPlants.where((p) => p.id == pId).map((p) => p.nombre).firstOrNull ?? pId;
+        final plantAdmins = mergedUsers.values.where((u) => u.isPlantAdmin && (u.plantId == pId || pId == 'ALL')).toList();
+        if (plantAdmins.isEmpty) {
+          await _pushNotification(
+            targetUserId: 'ALL',
+            targetPlantId: pId,
+            title: 'Nuevas Actividades de Super Admin · $plantName',
+            body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
+            type: 'corporate_assignment',
+          );
+        } else {
+          for (final admin in plantAdmins) {
+            await _pushNotification(
+              targetUserId: admin.id,
+              targetPlantId: pId,
+              title: 'Nuevas Actividades de Super Admin · $plantName',
+              body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
+              type: 'corporate_assignment',
+            );
+          }
+        }
+      }
+    } else {
+      for (final op in specificTargets) {
+        for (final d in diasList) {
+          final inst = ActivityInstance(
+            activityId: actId,
+            userId: op.id,
+            plantId: op.plantId,
+            weekKey: _currentWeekKey,
+            nombre: nombre,
+            descripcion: descripcion,
+            area: area,
+            category: category,
+            timeStart: timeStart,
+            timeEnd: timeEnd,
+            prioridad: prioridad,
+            day: d,
+            orig: d,
+            fija: fija,
+            done: false,
+            state: 'Pendiente',
+            subtasksTotal: subtasks.length,
+            subtasksReported: 0,
+            subtasksApproved: 0,
+            tipoActividad: tipoActividad,
+            requierePlanAccion: requierePlanAccion,
+            planAccionObligatorio: planAccionObligatorio,
+            instrucciones: instrucciones,
+            criteriosCumplimiento: criteriosCumplimiento,
+          );
+          createdInstances.add(inst);
+          await _db.insertInstance(inst);
+        }
+
+        await _pushNotification(
+          targetUserId: op.id,
+          targetPlantId: op.plantId,
+          title: 'Nueva Actividad Corporativa Asignada',
+          body: 'El Super Admin te asignó la actividad: $nombre',
+          type: 'corporate_assignment',
         );
-        createdInstances.add(inst);
-        await _db.insertInstance(inst);
       }
-
-      // Notificación universal con la firma de Javier Julio
-      await _db.insertNotification(NotificationModel(
-        userId: op.id,
-        title: 'Nueva Actividad Corporativa Global',
-        body: 'Javier Julio asignó esta actividad: $nombre',
-        type: 'corporate_assignment',
-        timestamp: DateTime.now(),
-        isRead: false,
-      ));
     }
 
     await _syncNewActivityToCloud(act, actId, orderedSubtasks, createdInstances);
@@ -1525,7 +1506,7 @@ class StandardWorkProvider with ChangeNotifier {
       action: 'DESPACHO_CORPORATIVO_GLOBAL',
       entity: 'ACTIVITY',
       entityId: actId,
-      details: 'Actividad global "$nombre" ($tipoActividad) asignada a ${operators.length} colaboradores',
+      details: 'Actividad global "$nombre" ($tipoActividad) despachada a ${specificTargets.isEmpty ? resolvedPlants.join(", ") : "${specificTargets.length} colaboradores"}',
       timestamp: DateTime.now(),
     ));
 
@@ -1727,15 +1708,14 @@ class StandardWorkProvider with ChangeNotifier {
 
     await _syncNewActivityToCloud(act, actId, orderedSubtasks, createdInstances);
 
-    // Notificar al operador asignado
-    await _db.insertNotification(NotificationModel(
-      userId: userId,
+    // Notificar al operador asignado (local + nube)
+    await _pushNotification(
+      targetUserId: userId,
+      targetPlantId: _currentUser!.plantId,
       title: 'Nueva Actividad Asignada',
       body: 'Se ha programado la actividad "$nombre" en tu estándar operativo.',
       type: 'assignment',
-      timestamp: DateTime.now(),
-      isRead: false,
-    ));
+    );
 
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,
@@ -2304,6 +2284,37 @@ class StandardWorkProvider with ChangeNotifier {
     await refreshData();
   }
 
+  /// Envía una notificación local y la sincroniza en la nube sin bloquear la operación
+  Future<void> _pushNotification({
+    required String targetUserId,
+    String? targetPlantId,
+    required String title,
+    required String body,
+    String type = 'assignment',
+  }) async {
+    await _db.insertNotification(NotificationModel(
+      userId: targetUserId,
+      title: title,
+      body: body,
+      type: type,
+      timestamp: DateTime.now(),
+      isRead: false,
+    ));
+    try {
+      if (await _hasCloudToken()) {
+        await ApiClient.instance.post('/notifications', {
+          'title': title,
+          'message': body,
+          'type': type,
+          'userId': targetUserId,
+          if (targetPlantId != null && targetPlantId.isNotEmpty) 'plantId': targetPlantId,
+        });
+      }
+    } catch (e) {
+      debugPrint('Error enviando notificación cloud: $e');
+    }
+  }
+
   // --- ASIGNACIÓN DE ACTIVIDADES CORPORATIVAS POR ADMIN DE PLANTA ---
   /// El admin de planta toma una actividad corporativa global y la asigna a un operador o tableta de turno
   Future<void> assignCorporateActivityToOperator({
@@ -2313,25 +2324,89 @@ class StandardWorkProvider with ChangeNotifier {
   }) async {
     if (_currentUser == null) return;
 
-    // Reasignar instancias de esa actividad en esa planta
+    // 1. Reasignar instancias locales de esa actividad en esa planta
     await _db.reassignActivityInstances(
       activityId: activityId,
       plantId: plantId,
       newUserId: targetUserId,
     );
 
-    final actList = await _db.getAllActivities();
-    final act = actList.firstWhere((a) => a.id == activityId);
+    final act = _activities.where((a) => a.id == activityId).firstOrNull ??
+        (await _db.getAllActivities()).firstWhere((a) => a.id == activityId);
 
-    // Notificar al operador asignado
-    await _db.insertNotification(NotificationModel(
-      userId: targetUserId,
+    // 2. Sincronizar reasignación en MongoDB Atlas
+    if (await _hasCloudToken()) {
+      final remoteActId = _remoteActivityIds[activityId];
+      final pendingInsts = _instances
+          .where((i) => i.activityId == activityId && i.plantId == plantId && !i.done)
+          .toList();
+
+      for (final inst in pendingInsts) {
+        final rInstId = inst.id != null ? _remoteInstanceIds[inst.id!] : null;
+        if (rInstId != null) {
+          try {
+            await ApiClient.instance.delete('/activities/instances/$rInstId');
+          } catch (_) {}
+        }
+      }
+
+      final newInsts = pendingInsts.isNotEmpty
+          ? pendingInsts.map((i) => i.copyWith(userId: targetUserId)).toList()
+          : act.dias
+              .split(',')
+              .map((s) => int.tryParse(s.trim()))
+              .whereType<int>()
+              .map((d) => ActivityInstance(
+                    activityId: activityId,
+                    userId: targetUserId,
+                    plantId: plantId,
+                    weekKey: _currentWeekKey,
+                    nombre: act.nombre,
+                    descripcion: act.descripcion,
+                    area: act.area,
+                    category: act.category,
+                    timeStart: act.timeStart,
+                    timeEnd: act.timeEnd,
+                    prioridad: act.prioridad,
+                    day: d,
+                    orig: d,
+                    fija: act.fija,
+                    done: false,
+                    state: 'Pendiente',
+                    subtasksTotal: _cloudSubtasksByActivity[activityId]?.length ?? 0,
+                    subtasksReported: 0,
+                    subtasksApproved: 0,
+                    tipoActividad: act.tipoActividad,
+                    requierePlanAccion: act.requierePlanAccion,
+                    planAccionObligatorio: act.planAccionObligatorio,
+                    instrucciones: act.instrucciones,
+                    criteriosCumplimiento: act.criteriosCumplimiento,
+                    reqFoto: act.reqFoto,
+                    reqMedicion: act.reqMedicion,
+                    reqComentario: act.reqComentario,
+                  ))
+              .toList();
+
+      if (newInsts.isNotEmpty) {
+        try {
+          await ApiClient.instance.post(
+            '/activities/instances/batch',
+            newInsts.map((i) => _instanceToCloudMap(i, remoteActivityId: remoteActId)).toList(),
+          );
+        } catch (e) {
+          debugPrint('Error sincronizando reasignación corporativa cloud: $e');
+        }
+      }
+    }
+
+    // 3. Notificar al operador asignado (local + nube)
+    await _pushNotification(
+      targetUserId: targetUserId,
+      targetPlantId: plantId,
       title: 'Actividad Corporativa Asignada',
       body: '${_currentUser!.nombre} te asignó la responsabilidad de "${act.nombre}".',
       type: 'assignment',
-      timestamp: DateTime.now(),
-      isRead: false,
-    ));
+    );
 
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,

@@ -43,17 +43,24 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
     final isWide = MediaQuery.of(context).size.width >= 860;
     final safeIndex = _currentTabIndex.clamp(0, _navItems.length - 1);
 
-    final bodyContent = IndexedStack(
-      index: safeIndex,
-      children: [
-        _SuperAdminControlTowerTab(
+    Widget bodyContent;
+    switch (safeIndex) {
+      case 0:
+        bodyContent = _SuperAdminControlTowerTab(
           onNavigateTab: (idx) => setState(() => _currentTabIndex = idx.clamp(0, _navItems.length - 1)),
-        ),
-        const _SuperAdminCorporateDispatchTab(),
-        const _SuperAdminPlantAdminsTab(),
-        const _SuperAdminReportsTab(),
-      ],
-    );
+        );
+        break;
+      case 1:
+        bodyContent = const _SuperAdminCorporateDispatchTab();
+        break;
+      case 2:
+        bodyContent = const _SuperAdminPlantAdminsTab();
+        break;
+      case 3:
+      default:
+        bodyContent = const _SuperAdminReportsTab();
+        break;
+    }
 
     return Scaffold(
       backgroundColor: _bg,

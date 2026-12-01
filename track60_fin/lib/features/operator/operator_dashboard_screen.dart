@@ -962,13 +962,50 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                         children: [
                           const Icon(Icons.edit_outlined, size: 14, color: _kOpBlue),
                           const SizedBox(width: 4),
-                          const Text('Toca para editar avance o cierre', style: TextStyle(fontSize: 11, color: _kOpBlue, fontWeight: FontWeight.w700)),
-                          const Spacer(),
+                          const Expanded(
+                            child: Text(
+                              'Toca para editar avance o cierre',
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 11, color: _kOpBlue, fontWeight: FontWeight.w700),
+                            ),
+                          ),
                           if (!isDone)
                             TextButton.icon(
                               onPressed: () => provider.updateProPlanStatus(planId: p.id!, nuevoEstado: 'Cumplido', porcentajeAvance: 1.0),
                               icon: const Icon(Icons.check_circle_outline_rounded, size: 15, color: _kOpGreen),
                               label: const Text('Cumplir', style: TextStyle(fontSize: 11.5, color: _kOpGreen, fontWeight: FontWeight.w700)),
+                            ),
+                          if (p.id != null)
+                            IconButton(
+                              tooltip: 'Eliminar Plan',
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _kOpRed),
+                              onPressed: () {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => AlertDialog(
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+                                    title: const Text('Eliminar Plan de Acción', style: TextStyle(color: _kOpRed, fontWeight: FontWeight.bold)),
+                                    content: Text('¿Seguro que deseas eliminar "$titleText"?'),
+                                    actions: [
+                                      TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+                                      ElevatedButton(
+                                        style: ElevatedButton.styleFrom(backgroundColor: _kOpRed),
+                                        onPressed: () async {
+                                          Navigator.pop(ctx);
+                                          await provider.deleteProPlan(p.id!);
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(context).showSnackBar(
+                                              const SnackBar(content: Text('Plan de acción eliminado')),
+                                            );
+                                          }
+                                        },
+                                        child: const Text('Eliminar', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              },
                             ),
                         ],
                       ),

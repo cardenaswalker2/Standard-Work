@@ -45,17 +45,28 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
     final plant = provider.currentPlant;
     final isWide = MediaQuery.of(context).size.width >= 860;
 
-    final bodyContent = IndexedStack(
-      index: _currentTabIndex,
-      children: [
-        const _PlantAdminActivityCreatorTab(),
-        _PlantAdminDashboardTab(onNavigateTab: (idx) => setState(() => _currentTabIndex = idx)),
-        const _PlantAdminTeamTab(),
-        const ProPlanesScreen(embedded: true),
-        const _PlantAdminReportsTab(),
-        const _PlantAdminCorporateAssignmentTab(),
-      ],
-    );
+    Widget bodyContent;
+    switch (_currentTabIndex) {
+      case 0:
+        bodyContent = const _PlantAdminActivityCreatorTab();
+        break;
+      case 1:
+        bodyContent = _PlantAdminDashboardTab(onNavigateTab: (idx) => setState(() => _currentTabIndex = idx));
+        break;
+      case 2:
+        bodyContent = const _PlantAdminTeamTab();
+        break;
+      case 3:
+        bodyContent = const ProPlanesScreen(embedded: true);
+        break;
+      case 4:
+        bodyContent = const _PlantAdminReportsTab();
+        break;
+      case 5:
+      default:
+        bodyContent = const _PlantAdminCorporateAssignmentTab();
+        break;
+    }
 
     return Scaffold(
       backgroundColor: _bg,
@@ -1458,7 +1469,12 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<StandardWorkProvider>(context);
-    final corporateActivities = provider.activities.where((a) => a.esGlobal).toList();
+    final myPlantId = provider.currentUser?.plantId ?? '';
+    final corporateActivities = provider.activities.where((a) {
+      if (!a.esGlobal) return false;
+      if (a.plantId == 'ALL' || a.plantId == myPlantId) return true;
+      return provider.instances.any((i) => i.activityId == a.id && i.plantId == myPlantId);
+    }).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
@@ -1479,13 +1495,26 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
               separatorBuilder: (_, __) => const SizedBox(height: 10),
               itemBuilder: (context, index) {
                 final act = corporateActivities[index];
+                final plantInsts = provider.instances
+                    .where((i) => i.activityId == act.id && (i.plantId == myPlantId || myPlantId.isEmpty))
+                    .toList();
+                final assignedUserIds = plantInsts
+                    .map((i) => i.userId)
+                    .where((uid) => uid.isNotEmpty && uid != 'UNASSIGNED' && uid != 'ALL')
+                    .toSet();
+                final isPendingAssign = assignedUserIds.isEmpty;
+                final assignedLabel = isPendingAssign
+                    ? 'Pendiente de asignar'
+                    : assignedUserIds
+                        .map((uid) => provider.allUsers.where((u) => u.id == uid).map((u) => u.nombre).firstOrNull ?? uid)
+                        .join(', ');
 
                 return Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
-                    border: Border.all(color: const Color(0xFFE2E8F0)),
-                    boxShadow: App3D.cardShadow(baseColor: const Color(0xFF7C3AED)),
+                    border: Border.all(color: isPendingAssign ? const Color(0xFFF59E0B).withValues(alpha: 0.45) : const Color(0xFFE2E8F0)),
+                    boxShadow: App3D.cardShadow(baseColor: isPendingAssign ? const Color(0xFFF59E0B) : const Color(0xFF7C3AED)),
                   ),
                   child: Padding(
                     padding: const EdgeInsets.all(14),
@@ -1502,7 +1531,7 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: const Text(
-                                'CORPORATIVA · JAVIER JULIO',
+                                'CORPORATIVA · SUPER ADMIN',
                                 style: TextStyle(fontSize: 9, fontWeight: FontWeight.bold, color: Color(0xFF7C3AED)),
                               ),
                             ),
@@ -1515,6 +1544,22 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                           const SizedBox(height: 3),
                           Text(act.descripcion, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                         ],
+                        const SizedBox(height: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: (isPendingAssign ? const Color(0xFFF59E0B) : const Color(0xFF16A34A)).withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(8),
+                          ),
+                          child: Text(
+                            isPendingAssign ? '⚠ Por asignar a tu equipo' : '✓ Asignada a: $assignedLabel',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: isPendingAssign ? const Color(0xFFB45309) : const Color(0xFF15803D),
+                            ),
+                          ),
+                        ),
                         const SizedBox(height: 10),
                         const Divider(height: 1),
                         const SizedBox(height: 8),
@@ -1525,7 +1570,10 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                             ElevatedButton.icon(
                               onPressed: () => _showAssignModal(context, act, provider),
                               icon: const Icon(Icons.touch_app_rounded, size: 14, color: Colors.white),
-                              label: const Text('Asignar Responsable', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white)),
+                              label: Text(
+                                isPendingAssign ? 'Asignar Responsable' : 'Reasignar',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFF002F6C),
                                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
