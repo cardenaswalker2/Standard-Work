@@ -739,11 +739,14 @@ class StandardWorkProvider with ChangeNotifier {
     final cloudInsts = cloudResList[7];
     final cloudNotifsRes = cloudResList[8];
 
-    if (cloudUsers is List && cloudUsers.isNotEmpty) {
+    if (cloudUsers is List) {
+      _cloudUserIds.clear();
       loadedUsers = cloudUsers.whereType<Map>().map((item) {
         final m = Map<String, dynamic>.from(item);
+        final uid = m['id']?.toString() ?? '';
+        if (uid.isNotEmpty) _cloudUserIds.add(uid);
         return UserProfile(
-          id: m['id']?.toString() ?? '',
+          id: uid,
           cedula: m['cedula']?.toString() ?? '',
           nombre: m['nombre']?.toString() ?? '',
           cargo: m['cargo']?.toString() ?? '',
@@ -755,10 +758,15 @@ class StandardWorkProvider with ChangeNotifier {
           plantId: m['plantId']?.toString() ?? 'PL-EXTRUSA',
         );
       }).toList();
+      if (!loadedUsers.any((u) => u.id == _currentUser!.id)) {
+        loadedUsers = [_currentUser!, ...loadedUsers];
+      }
+    } else if (hasToken) {
+      loadedUsers = [_currentUser!];
     }
     _allUsers = loadedUsers.isNotEmpty ? loadedUsers : [_currentUser!];
 
-    if (cloudPlants is List && cloudPlants.isNotEmpty) {
+    if (cloudPlants is List) {
       loadedPlants = cloudPlants.whereType<Map>().map((item) {
         final m = Map<String, dynamic>.from(item);
         return PlantModel(
@@ -770,6 +778,8 @@ class StandardWorkProvider with ChangeNotifier {
           activa: m['activa'] != false,
         );
       }).toList();
+    } else if (hasToken) {
+      loadedPlants = [];
     }
     _allPlants = loadedPlants;
 
@@ -2746,12 +2756,25 @@ class StandardWorkProvider with ChangeNotifier {
     await refreshData();
   }
 
+  final Set<String> _cloudUserIds = {};
+
   Future<void> deleteUserFromCloud(String userId) async {
     try {
       await ApiClient.instance.delete('/users/$userId');
     } on ApiExceptionClient catch (e) {
-      // Si no existe en MongoDB (404, usuario fantasma de caché local), igual se elimina localmente.
-      if (e.statusCode != 404) rethrow;
+      if (e.statusCode == 404) {
+        // Usuario fantasma de caché local: se elimina localmente.
+      } else if (e.statusCode == 403) {
+        if (_cloudUserIds.contains(userId)) {
+          // Si Admin de Planta no tiene permiso de DELETE físico, dar de baja (desactivar) en la nube
+          await ApiClient.instance.patch('/users/$userId/status?activo=false');
+          await refreshData();
+          return;
+        }
+        // Si no existe en la nube (caché local antiguo), eliminar localmente sin error.
+      } else {
+        rethrow;
+      }
     }
     await _db.deleteUser(userId);
     _allUsers.removeWhere((u) => u.id == userId);

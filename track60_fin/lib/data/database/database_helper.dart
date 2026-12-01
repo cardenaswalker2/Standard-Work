@@ -143,19 +143,22 @@ class DatabaseHelper {
           await _persistWebState();
         }
 
-        // Blindaje de PINs y Roles directivos para evitar bloqueos por caché desactualizada
+        // Purga única de usuarios y plantas demo sembrados en versiones anteriores
+        final purgedUsersV3 = (await prefs.getBool('track60_demo_users_purged_v3')) ?? false;
+        if (!purgedUsersV3) {
+          const demoUserIds = {'YL', 'RG', 'CM', 'MC', 'LP', 'AR', 'DM'};
+          const demoPlantIds = {'PL-EXTRUSA', 'PL-TERMO', 'PL-INYEC'};
+          _webUsers.removeWhere((u) => demoUserIds.contains(u.id));
+          _webPlants.removeWhere((p) => demoPlantIds.contains(p.id));
+          await prefs.setBool('track60_demo_users_purged_v3', true);
+          await _persistWebState();
+        }
+
+        // Blindaje mínimo de acceso SuperAdmin si no existe ninguno en caché local
         for (int i = 0; i < _webUsers.length; i++) {
           final u = _webUsers[i];
           if (u.id == 'JAVIER' || u.id == 'JJ' || u.isSuperAdmin) {
             _webUsers[i] = u.copyWith(id: 'JAVIER', pin: '1428', rol: 'superadmin');
-          } else if (u.id == 'YL') {
-            _webUsers[i] = u.copyWith(pin: '1234', rol: 'admin_planta');
-          } else if (u.id == 'RG') {
-            _webUsers[i] = u.copyWith(pin: '5678', rol: 'admin_planta');
-          } else if (u.id == 'CM') {
-            _webUsers[i] = u.copyWith(pin: '3344', rol: 'supervisor');
-          } else if (u.id == 'MC') {
-            _webUsers[i] = u.copyWith(pin: '7788', rol: 'supervisor');
           }
         }
 
@@ -179,41 +182,20 @@ class DatabaseHelper {
         return;
       }
 
-      final jsonString = await rootBundle.loadString('assets/data/track60_data_inicial.json');
-      final Map<String, dynamic> data = jsonDecode(jsonString);
-
-      if (data['users'] is List) {
-        for (final u in data['users']) {
-          _webUsers.add(UserProfile(
-            id: u['ID'],
-            cedula: u['Cédula'],
-            nombre: u['Nombre'],
-            cargo: u['Cargo'],
-            area: u['Área'],
-            iniciales: u['Nombre'].toString().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join().toUpperCase(),
-            email: u['Email'] ?? '',
-            activo: u['Activo'] == 1,
-            fechaRegistro: '2026-10-01',
-            observaciones: '',
-            rol: u['Rol'],
-            plantId: u['PlantaID'],
-            pin: u['PIN'] ?? '',
-          ));
-        }
-      }
-
-      if (data['plants'] is List) {
-        for (final p in data['plants']) {
-          _webPlants.add(PlantModel(
-            id: p['id'],
-            codigo: p['codigo'],
-            nombre: p['nombre'],
-            ubicacion: p['ubicacion'],
-            adminId: p['adminId'],
-            activa: p['activa'] == 1,
-          ));
-        }
-      }
+      // Arranque limpio sin usuarios ni plantas demo falsos (solo SuperAdmin de respaldo offline)
+      _webUsers.add(const UserProfile(
+        id: 'JAVIER',
+        cedula: '0000000001',
+        nombre: 'Javier Julio',
+        cargo: 'Superadministrador General',
+        area: 'Dirección Corporativa',
+        iniciales: 'JJ',
+        email: 'javier.julio@darnel.com',
+        activo: true,
+        rol: 'superadmin',
+        plantId: 'ALL',
+        pin: '1428',
+      ));
 
       // Limpio de actividades, planes, fotos y notificaciones demo:
       // Todo lo operativo se crea desde Super Admin / Admin de Planta o se sincroniza desde la nube.
@@ -980,45 +962,22 @@ class DatabaseHelper {
 
   Future<void> _seedInitialData(Database db) async {
     try {
-      final jsonString = await rootBundle.loadString('assets/data/track60_data_inicial.json');
-      final Map<String, dynamic> data = jsonDecode(jsonString);
-
-      // 1. Sembrar Usuarios
-      if (data['users'] is List) {
-        for (final u in data['users']) {
-          await db.insert('users', {
-            'id': u['ID'],
-            'cedula': u['Cédula'],
-            'nombre': u['Nombre'],
-            'cargo': u['Cargo'],
-            'area': u['Área'],
-            'iniciales': u['Nombre'].toString().split(' ').map((p) => p.isNotEmpty ? p[0] : '').take(2).join().toUpperCase(),
-            'email': u['Email'],
-            'activo': u['Activo'],
-            'fechaRegistro': '2026-10-01',
-            'observaciones': '',
-            'rol': u['Rol'],
-            'plantId': u['PlantaID'],
-            'pin': u['PIN'] ?? '',
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
-      }
-
-      // 2. Sembrar Plantas
-      if (data['plants'] is List) {
-        for (final p in data['plants']) {
-          await db.insert('plants', {
-            'id': p['id'],
-            'codigo': p['codigo'],
-            'nombre': p['nombre'],
-            'ubicacion': p['ubicacion'],
-            'adminId': p['adminId'],
-            'activa': p['activa'],
-          }, conflictAlgorithm: ConflictAlgorithm.replace);
-        }
-      }
-
-      // Sin actividades ni notificaciones demo: todo parte limpio desde cero.
+      // Arranque limpio sin usuarios ni plantas demo falsos (solo SuperAdmin de respaldo offline)
+      await db.insert('users', {
+        'id': 'JAVIER',
+        'cedula': '0000000001',
+        'nombre': 'Javier Julio',
+        'cargo': 'Superadministrador General',
+        'area': 'Dirección Corporativa',
+        'iniciales': 'JJ',
+        'email': 'javier.julio@darnel.com',
+        'activo': 1,
+        'fechaRegistro': '2026-10-01',
+        'observaciones': '',
+        'rol': 'superadmin',
+        'plantId': 'ALL',
+        'pin': '1428',
+      }, conflictAlgorithm: ConflictAlgorithm.replace);
     } catch (e) {
       // Ignorar o registrar error en inicialización
     }
