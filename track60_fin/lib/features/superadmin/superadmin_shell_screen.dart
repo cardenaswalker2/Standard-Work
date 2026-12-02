@@ -4113,6 +4113,18 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                                       style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor),
                                     ),
                                   ),
+                                  if (inst.id != null) ...[
+                                    const SizedBox(width: 4),
+                                    IconButton(
+                                      tooltip: 'Eliminar esta asignación',
+                                      visualDensity: VisualDensity.compact,
+                                      icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFFF3B30)),
+                                      onPressed: () async {
+                                        await Provider.of<StandardWorkProvider>(context, listen: false).deleteSingleInstance(inst.id!);
+                                        if (context.mounted) Navigator.pop(context);
+                                      },
+                                    ),
+                                  ],
                                 ],
                               ),
                             );

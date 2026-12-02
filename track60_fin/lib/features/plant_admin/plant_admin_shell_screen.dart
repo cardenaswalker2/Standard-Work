@@ -1861,9 +1861,11 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
     }
 
     String selectedTarget = assignOptions.first['id']!;
+    bool saving = false;
 
     showDialog(
       context: context,
+      barrierDismissible: false,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setDlgState) => AlertDialog(
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
@@ -1905,26 +1907,29 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
             ],
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
             ElevatedButton(
-              onPressed: () async {
-                await provider.assignCorporateActivityToOperator(
-                  activityId: act.id!,
-                  targetUserId: selectedTarget,
-                  plantId: provider.currentUser?.plantId ?? 'PL-EXTRUSA',
-                );
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (context.mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      backgroundColor: Color(0xFF16A34A),
-                      content: Text('¡Responsable asignado a la actividad corporativa!'),
-                    ),
-                  );
-                }
-              },
+              onPressed: saving
+                  ? null
+                  : () async {
+                      setDlgState(() => saving = true);
+                      await provider.assignCorporateActivityToOperator(
+                        activityId: act.id!,
+                        targetUserId: selectedTarget,
+                        plantId: provider.currentUser?.plantId ?? 'PL-EXTRUSA',
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Color(0xFF16A34A),
+                            content: Text('¡Responsable asignado a la actividad corporativa!'),
+                          ),
+                        );
+                      }
+                    },
               style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C)),
-              child: const Text('Confirmar Asignación', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+              child: Text(saving ? 'Asignando...' : 'Confirmar Asignación', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
             ),
           ],
         ),

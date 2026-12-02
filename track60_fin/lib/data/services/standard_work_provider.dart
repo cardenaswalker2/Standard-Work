@@ -2911,8 +2911,14 @@ class StandardWorkProvider with ChangeNotifier {
         }
       }
 
-      final newInsts = pendingInsts.isNotEmpty
-          ? pendingInsts.map((i) => i.copyWith(userId: targetUserId)).toList()
+      final uniqueByDay = <int, ActivityInstance>{};
+      for (final i in pendingInsts) {
+        uniqueByDay.putIfAbsent(i.day, () => i);
+      }
+      final dedupedPending = uniqueByDay.values.toList();
+
+      final newInsts = dedupedPending.isNotEmpty
+          ? dedupedPending.map((i) => i.copyWith(userId: targetUserId)).toList()
           : act.dias
               .split(',')
               .map((s) => int.tryParse(s.trim()))
@@ -3299,6 +3305,20 @@ class StandardWorkProvider with ChangeNotifier {
       _cloudInstancesSyncOk = false;
       debugPrint('Error sincronizando actividad cloud: $e');
     }
+  }
+
+  Future<void> deleteSingleInstance(int instanceId) async {
+    await _db.deleteInstance(instanceId);
+    try {
+      final rId = _remoteInstanceIds[instanceId];
+      if (rId != null && await _hasCloudToken()) {
+        await ApiClient.instance.delete('/activities/instances/$rId');
+      }
+    } catch (e) {
+      debugPrint('Error eliminando instancia cloud: $e');
+    }
+    _instances.removeWhere((i) => i.id == instanceId);
+    await refreshData();
   }
 
   Future<void> deleteActivity(int activityId) async {
