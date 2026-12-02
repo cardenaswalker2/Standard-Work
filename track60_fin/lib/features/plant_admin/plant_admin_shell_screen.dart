@@ -46,6 +46,23 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
     final plant = provider.currentPlant;
     final isWide = MediaQuery.of(context).size.width >= 860;
 
+    final myPlantId = user?.plantId ?? '';
+    final pendingCorporateCount = provider.activities.where((a) {
+      if (!a.esGlobal) return false;
+      if (a.plantId != 'ALL' && a.plantId != myPlantId &&
+          !provider.instances.any((i) => i.activityId == a.id && i.plantId == myPlantId)) {
+        return false;
+      }
+      final plantInsts = provider.instances
+          .where((i) => i.activityId == a.id && (i.plantId == myPlantId || myPlantId.isEmpty))
+          .toList();
+      final assignedUserIds = plantInsts
+          .map((i) => i.userId)
+          .where((uid) => uid.isNotEmpty && uid != 'UNASSIGNED' && uid != 'ALL')
+          .toSet();
+      return assignedUserIds.isEmpty;
+    }).length;
+
     Widget bodyContent;
     switch (_currentTabIndex) {
       case 0:
@@ -145,6 +162,22 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
                                           ),
                                         ),
                                       ),
+                                      if (i == 5 && pendingCorporateCount > 0)
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: active ? Colors.white : const Color(0xFFFF3B30),
+                                            borderRadius: BorderRadius.circular(999),
+                                          ),
+                                          child: Text(
+                                            '$pendingCorporateCount',
+                                            style: TextStyle(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w800,
+                                              color: active ? _darnelNavy : Colors.white,
+                                            ),
+                                          ),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -332,9 +365,35 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
                 selectedLabelStyle: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700),
                 unselectedLabelStyle: const TextStyle(fontSize: 9, fontWeight: FontWeight.w500),
                 type: BottomNavigationBarType.fixed,
-                items: _navItems
-                    .map((item) => BottomNavigationBarItem(icon: Icon(item.icon), label: item.label))
-                    .toList(),
+                items: List.generate(_navItems.length, (i) {
+                  final item = _navItems[i];
+                  final showBadge = i == 5 && pendingCorporateCount > 0;
+                  return BottomNavigationBarItem(
+                    icon: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(item.icon),
+                        if (showBadge)
+                          Positioned(
+                            right: -8,
+                            top: -4,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFFF3B30),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                              child: Text(
+                                '$pendingCorporateCount',
+                                style: const TextStyle(color: Colors.white, fontSize: 8.5, fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    label: item.label,
+                  );
+                }),
               ),
             ),
     );
@@ -1423,17 +1482,129 @@ class _PlantAdminTeamTab extends StatelessWidget {
 class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
   const _PlantAdminCorporateAssignmentTab();
 
+  void _showEditCorporateDialog(BuildContext context, ActivityModel act, StandardWorkProvider provider) {
+    final nameCtrl = TextEditingController(text: act.nombre);
+    final descCtrl = TextEditingController(text: act.descripcion);
+    final startCtrl = TextEditingController(text: act.timeStart);
+    final endCtrl = TextEditingController(text: act.timeEnd);
+    String priority = ['Alta', 'Media', 'Baja'].contains(act.prioridad) ? act.prioridad : 'Alta';
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: const Row(
+            children: [
+              Icon(Icons.edit_rounded, color: Color(0xFF002F6C)),
+              SizedBox(width: 8),
+              Text('Editar Actividad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+            ],
+          ),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                TextField(
+                  controller: nameCtrl,
+                  decoration: const InputDecoration(labelText: 'Nombre *'),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 2,
+                  decoration: const InputDecoration(labelText: 'Descripción'),
+                ),
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: startCtrl,
+                        decoration: const InputDecoration(labelText: 'Hora Inicio'),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: TextField(
+                        controller: endCtrl,
+                        decoration: const InputDecoration(labelText: 'Hora Fin'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                DropdownButtonFormField<String>(
+                  initialValue: priority,
+                  decoration: const InputDecoration(labelText: 'Prioridad'),
+                  items: const [
+                    DropdownMenuItem(value: 'Alta', child: Text('Alta')),
+                    DropdownMenuItem(value: 'Media', child: Text('Media')),
+                    DropdownMenuItem(value: 'Baja', child: Text('Baja')),
+                  ],
+                  onChanged: (v) {
+                    if (v != null) setDlgState(() => priority = v);
+                  },
+                ),
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C), foregroundColor: Colors.white),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      if (nameCtrl.text.trim().isEmpty || act.id == null) return;
+                      setDlgState(() => saving = true);
+                      await provider.updateActivityGroup(
+                        activityId: act.id!,
+                        nombre: nameCtrl.text.trim(),
+                        descripcion: descCtrl.text.trim(),
+                        area: act.area,
+                        category: act.category,
+                        timeStart: startCtrl.text.trim(),
+                        timeEnd: endCtrl.text.trim(),
+                        fija: act.fija,
+                        prioridad: priority,
+                        tipoActividad: act.tipoActividad,
+                        requierePlanAccion: act.requierePlanAccion,
+                        planAccionObligatorio: act.planAccionObligatorio,
+                        criteriosCumplimiento: act.criteriosCumplimiento,
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(backgroundColor: Color(0xFF16A34A), content: Text('Actividad actualizada')),
+                        );
+                      }
+                    },
+              child: Text(saving ? 'Guardando...' : 'Guardar'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   void _showAssignModal(BuildContext context, ActivityModel act, StandardWorkProvider provider) {
     final plantUsers = provider.usersForCurrentPlant;
+    final current = provider.currentUser;
     final assignees = plantUsers.where((u) => u.isOperator || u.isSupervisor).toList();
 
-    // Opciones: supervisores, colaboradores de la planta + usuarios genéricos de turno
     final List<Map<String, String>> assignOptions = [
+      if (current != null) {'id': current.id, 'name': '👤 ${current.nombre} (Yo · Admin de Planta)'},
       ...assignees.map((o) => {'id': o.id, 'name': '${o.isSupervisor ? "🛡" : "👤"} ${o.nombre} (${o.isSupervisor ? "Supervisor" : o.cargo})'}),
-      {'id': 'GEN_TAB_01', 'name': '📱 Tableta Línea Extrusión 01 (Genérico Turno)'},
-      {'id': 'GEN_TAB_02', 'name': '📱 Tableta Termoformado 02 (Genérico Turno)'},
-      {'id': 'GEN_LIDER', 'name': '👷 Líder Operativo de Turno (Genérico)'},
     ];
+
+    if (assignOptions.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No hay personas registradas en esta planta.')),
+      );
+      return;
+    }
 
     String selectedTarget = assignOptions.first['id']!;
 
@@ -1607,19 +1778,33 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text('${act.area} · ${act.category}', style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                            ElevatedButton.icon(
-                              onPressed: () => _showAssignModal(context, act, provider),
-                              icon: const Icon(Icons.touch_app_rounded, size: 14, color: Colors.white),
-                              label: Text(
-                                isPendingAssign ? 'Asignar Responsable' : 'Reasignar',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                              ),
-                              style: ElevatedButton.styleFrom(
-                                backgroundColor: const Color(0xFF002F6C),
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                              ),
+                            Expanded(
+                              child: Text('${act.area} · ${act.category}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                            ),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                IconButton(
+                                  tooltip: 'Editar actividad',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF002F6C)),
+                                  onPressed: () => _showEditCorporateDialog(context, act, provider),
+                                ),
+                                const SizedBox(width: 4),
+                                ElevatedButton.icon(
+                                  onPressed: () => _showAssignModal(context, act, provider),
+                                  icon: const Icon(Icons.touch_app_rounded, size: 14, color: Colors.white),
+                                  label: Text(
+                                    isPendingAssign ? 'Asignar Responsable' : 'Reasignar',
+                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
+                                  ),
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFF002F6C),
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+                                  ),
+                                ),
+                              ],
                             ),
                           ],
                         ),
