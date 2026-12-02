@@ -801,11 +801,19 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                   child: OutlinedButton.icon(
                     onPressed: () async {
                       Navigator.pop(ctx);
-                      await provider.reopenActivityInstance(item.id!);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Actividad devuelta a Pendiente')),
-                        );
+                      try {
+                        await provider.reopenActivityInstance(item.id!);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(backgroundColor: _kOpGreen, content: Text('Actividad devuelta a Pendiente')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(backgroundColor: _kOpRed, content: Text('No se pudo reabrir: $e')),
+                          );
+                        }
                       }
                     },
                     icon: const Icon(Icons.undo_rounded, color: _kOpRed),

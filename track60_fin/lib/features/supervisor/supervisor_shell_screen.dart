@@ -50,7 +50,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   bool _loadingExecutions = true;
 
   // Filtros Mis Actividades
-  int _myDayFilter = 0; // 0 = Todos
+  int _myDayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1; // Día actual por defecto
   String _mySearch = '';
   bool _myScheduleMode = false;
 
@@ -826,85 +826,100 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     final pendingCount = allMy.length - doneCount;
     final planCount = allMy.where((i) => i.requierePlanAccion).length;
 
-    return RefreshIndicator(
-      onRefresh: _refreshAll,
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
+    return Column(
+      children: [
+        Container(
+          color: _kSupBg,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          child: Column(
             children: [
-              Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kSupBlue, Icons.layers_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kSupGreen, Icons.check_circle_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kSupRed, Icons.pending_actions_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Con Plan', '$planCount', _kSupAmber, Icons.flag_rounded)),
+              Row(
+                children: [
+                  Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kSupBlue, Icons.layers_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kSupGreen, Icons.check_circle_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kSupRed, Icons.pending_actions_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Con Plan', '$planCount', _kSupAmber, Icons.flag_rounded)),
+                ],
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                onChanged: (v) => setState(() => _mySearch = v.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Buscar en mis actividades o áreas...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kSupMuted),
+                  filled: true,
+                  fillColor: Colors.white,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                          for (final entry in _kSupDayNames.entries)
+                            _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
+                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
+                    ],
+                    selected: {_myScheduleMode},
+                    onSelectionChanged: (s) => setState(() => _myScheduleMode = s.first),
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kSupNavy : Colors.white),
+                      foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kSupText),
+                    ),
+                  ),
+                ],
+              ),
             ],
           ),
-          const SizedBox(height: 14),
-          TextField(
-            onChanged: (v) => setState(() => _mySearch = v.trim()),
-            decoration: InputDecoration(
-              hintText: 'Buscar en mis actividades o áreas...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kSupMuted),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
+        ),
+        const Divider(height: 1, color: _kSupBorder),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: _refreshAll,
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              children: [
+                if (filtered.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(36),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _kSupBorder)),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.assignment_turned_in_rounded, size: 42, color: _kSupMuted),
+                        SizedBox(height: 10),
+                        Text('No tienes actividades para este filtro', style: TextStyle(fontWeight: FontWeight.w700, color: _kSupMuted)),
+                      ],
+                    ),
+                  )
+                else if (_myScheduleMode)
+                  ..._buildScheduleView(filtered, (inst) => _openSupervisorActivityActionsSheet(context, provider, inst))
+                else
+                  ...filtered.map((inst) => _buildMyActivityCard(context, provider, inst)),
+              ],
             ),
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
-                      for (final entry in _kSupDayNames.entries)
-                        _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(width: 8),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
-                  ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
-                ],
-                selected: {_myScheduleMode},
-                onSelectionChanged: (s) => setState(() => _myScheduleMode = s.first),
-                style: ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kSupNavy : Colors.white),
-                  foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kSupText),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 14),
-          if (filtered.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(36),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _kSupBorder)),
-              child: const Column(
-                children: [
-                  Icon(Icons.assignment_turned_in_rounded, size: 42, color: _kSupMuted),
-                  SizedBox(height: 10),
-                  Text('No tienes actividades para este filtro', style: TextStyle(fontWeight: FontWeight.w700, color: _kSupMuted)),
-                ],
-              ),
-            )
-          else if (_myScheduleMode)
-            ..._buildScheduleView(filtered, (inst) => _executeSupervisorActivity(context, provider, inst))
-          else
-            ...filtered.map((inst) => _buildMyActivityCard(context, provider, inst)),
-        ],
-      ),
+        ),
+      ],
     );
   }
 
@@ -1014,128 +1029,243 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     return (bg: const Color(0xFFFEF2F2), border: const Color(0xFFFCA5A5), accent: _kSupRed);
   }
 
-  Widget _buildMyActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) {
+  void _openSupervisorActivityActionsSheet(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) {
     final st = _supStatusStyle(inst);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: st.bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: st.border, width: 1.4),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kSupText)),
-                    Text(
-                      '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
-                      style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
-                    ),
-                  ],
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
-              _buildStatusPill(inst),
-            ],
-          ),
-          if (inst.descripcion.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(inst.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kSupText)),
-          ],
-          if (inst.subtasksTotal > 0) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: inst.subtasksReported / inst.subtasksTotal,
-                      minHeight: 5,
-                      backgroundColor: Colors.white,
-                      valueColor: AlwaysStoppedAnimation<Color>(st.accent),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(inst.nombre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _kSupText)),
+                  ),
+                  _buildStatusPill(inst),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
+                style: const TextStyle(fontSize: 12, color: _kSupMuted, fontWeight: FontWeight.w600),
+              ),
+              if (inst.descripcion.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(inst.descripcion, style: const TextStyle(fontSize: 13, color: _kSupText)),
+              ],
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              if (!inst.done)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _executeSupervisorActivity(context, provider, inst);
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+                    label: Text(
+                      inst.tipoActividad == 'registro' ? 'Registrar Reunión' : 'Ejecutar / Completar',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _kSupNavy,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                )
+              else if (inst.id != null)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      try {
+                        await provider.reopenActivityInstance(inst.id!);
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(backgroundColor: _kSupGreen, content: Text('Actividad devuelta a Pendiente')),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(backgroundColor: _kSupRed, content: Text('No se pudo reabrir: $e')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.undo_rounded, color: _kSupRed),
+                    label: const Text(
+                      'Marcar como No Hecha (Volver a Pendiente)',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: _kSupRed),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _kSupRed.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text('${inst.subtasksReported}/${inst.subtasksTotal} pasos', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: st.accent)),
+              if (inst.subtasksTotal > 0) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      showModalBottomSheet(
+                        context: context,
+                        isScrollControlled: true,
+                        backgroundColor: Colors.transparent,
+                        builder: (_) => ActivitySubtasksModal(
+                          instance: inst,
+                          onComplete: (data) async {
+                            for (final e in data.entries) {
+                              await provider.reportSubtaskExecution(
+                                instanceId: inst.id!,
+                                subtaskId: e.key,
+                                photoPath: e.value['photo'] as String?,
+                                comment: e.value['comment'] as String?,
+                                measuredValue: e.value['measurement'] as double?,
+                              );
+                            }
+                            await _refreshAll();
+                          },
+                        ),
+                      );
+                    },
+                    icon: Icon(Icons.checklist_rounded, color: st.accent),
+                    label: Text('Subtareas (${inst.subtasksReported}/${inst.subtasksTotal})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _kSupBlue,
+                      side: const BorderSide(color: _kSupBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+              if (inst.requierePlanAccion || inst.planAccionObligatorio) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await ActionPlanDialog.show(context: context, instance: inst, isMandatoryForActivity: inst.planAccionObligatorio);
+                      await _refreshAll();
+                    },
+                    icon: const Icon(Icons.flag_rounded, color: _kSupAmber),
+                    label: const Text('Plan de Acción', style: TextStyle(fontWeight: FontWeight.w700, color: _kSupAmber)),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _kSupAmber.withValues(alpha: 0.45)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMyActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) {
+    final st = _supStatusStyle(inst);
+    return InkWell(
+      onTap: () => _openSupervisorActivityActionsSheet(context, provider, inst),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: st.bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: st.border, width: 1.4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kSupText)),
+                      Text(
+                        '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
+                        style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusPill(inst),
+              ],
+            ),
+            if (inst.descripcion.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(inst.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kSupText)),
+            ],
+            if (inst.subtasksTotal > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: inst.subtasksReported / inst.subtasksTotal,
+                        minHeight: 5,
+                        backgroundColor: Colors.white,
+                        valueColor: AlwaysStoppedAnimation<Color>(st.accent),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text('${inst.subtasksReported}/${inst.subtasksTotal} pasos', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: st.accent)),
+                ],
+              ),
+            ],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  inst.done ? 'Toca para ver o deshacer' : 'Toca para ejecutar, subtareas o plan',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: st.accent.withValues(alpha: 0.85)),
+                ),
+                const Spacer(),
+                Icon(Icons.chevron_right_rounded, size: 16, color: st.accent),
               ],
             ),
           ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (!inst.done)
-                ElevatedButton.icon(
-                  onPressed: () => _executeSupervisorActivity(context, provider, inst),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
-                  label: Text(inst.tipoActividad == 'registro' ? 'Registrar Reunión' : 'Ejecutar',
-                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _kSupNavy,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              if (inst.subtasksTotal > 0)
-                OutlinedButton.icon(
-                  onPressed: () {
-                    showModalBottomSheet(
-                      context: context,
-                      isScrollControlled: true,
-                      backgroundColor: Colors.transparent,
-                      builder: (_) => ActivitySubtasksModal(
-                        instance: inst,
-                        onComplete: (data) async {
-                          for (final e in data.entries) {
-                            await provider.reportSubtaskExecution(
-                              instanceId: inst.id!,
-                              subtaskId: e.key,
-                              photoPath: e.value['photo'] as String?,
-                              comment: e.value['comment'] as String?,
-                              measuredValue: e.value['measurement'] as double?,
-                            );
-                          }
-                          await _refreshAll();
-                        },
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.checklist_rounded, size: 15),
-                  label: Text('Subtareas (${inst.subtasksReported}/${inst.subtasksTotal})', style: const TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _kSupBlue,
-                    side: const BorderSide(color: _kSupBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              if (inst.requierePlanAccion)
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await ActionPlanDialog.show(context: context, instance: inst, isMandatoryForActivity: inst.planAccionObligatorio);
-                    await _refreshAll();
-                  },
-                  icon: const Icon(Icons.flag_rounded, size: 15),
-                  label: const Text('Plan de Acción', style: TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _kSupAmber,
-                    side: BorderSide(color: _kSupAmber.withValues(alpha: 0.4)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }

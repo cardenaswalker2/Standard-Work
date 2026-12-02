@@ -2388,14 +2388,25 @@ class StandardWorkProvider with ChangeNotifier {
 
   /// Revierte una actividad completada a estado Pendiente (por error al marcarla)
   Future<void> reopenActivityInstance(int instanceId) async {
+    final idx = _instances.indexWhere((i) => i.id == instanceId);
+    final prev = idx != -1 ? _instances[idx] : null;
+    if (idx != -1) {
+      _instances[idx] = _instances[idx].copyWith(done: false, state: 'Pendiente');
+      notifyListeners();
+    }
     await _db.updateInstanceStatus(instanceId, false, state: 'Pendiente');
-    try {
-      final rId = _remoteInstanceIds[instanceId];
-      if (rId != null && await _hasCloudToken()) {
+    final rId = _remoteInstanceIds[instanceId];
+    if (rId != null && await _hasCloudToken()) {
+      try {
         await ApiClient.instance.patch('/activities/instances/$rId/reopen');
+      } catch (e) {
+        if (prev != null && idx != -1) {
+          _instances[idx] = prev;
+          notifyListeners();
+        }
+        await _db.updateInstanceStatus(instanceId, prev?.done ?? true, state: prev?.state ?? 'Reportada');
+        rethrow;
       }
-    } catch (e) {
-      debugPrint('Error reabriendo instancia cloud: $e');
     }
     await _db.logAudit(AuditLogModel(
       userId: _currentUser?.id ?? 'OPERADOR',
