@@ -30,12 +30,19 @@ public class NotificationController {
 
     @PostMapping
     public ApiResponse<NotificationDocument> broadcast(@RequestBody BroadcastRequest req) {
-        scope.requireSuperAdmin();
+        String target = (req.getUserId() != null && !req.getUserId().isBlank())
+                ? req.getUserId().trim()
+                : "ALL";
+        if ("ALL".equalsIgnoreCase(target)) {
+            scope.requireSuperAdmin();
+        } else {
+            scope.currentUser();
+        }
         if (req.getTitle() == null || req.getTitle().isBlank() || req.getMessage() == null || req.getMessage().isBlank()) {
             throw ApiException.badRequest("Título y mensaje son obligatorios");
         }
         NotificationDocument doc = NotificationDocument.builder()
-                .targetUserId("ALL")
+                .targetUserId(target)
                 .titulo(req.getTitle().trim())
                 .mensaje(req.getMessage().trim())
                 .tipo(req.getType() != null && !req.getType().isBlank() ? req.getType() : "INFO")
@@ -44,11 +51,22 @@ public class NotificationController {
         return ApiResponse.ok(repository.save(doc), "Comunicado emitido");
     }
 
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable String id) {
+        scope.requireSuperAdmin();
+        if (repository.existsById(id)) {
+            repository.deleteById(id);
+        }
+        return ApiResponse.ok(null, "Notificación eliminada");
+    }
+
     @Data
     public static class BroadcastRequest {
         private String title;
         private String message;
         private String type;
+        private String userId;
+        private String plantId;
     }
 }
 

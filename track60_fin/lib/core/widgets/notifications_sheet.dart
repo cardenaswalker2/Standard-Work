@@ -258,6 +258,18 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                                       DateFormat('dd/MM · HH:mm').format(notif.timestamp),
                                       style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B)),
                                     ),
+                                    if (provider.currentUser?.isSuperAdmin == true ||
+                                        provider.currentUser?.isUltraAdmin == true) ...[
+                                      const SizedBox(width: 4),
+                                      InkWell(
+                                        borderRadius: BorderRadius.circular(6),
+                                        onTap: () => provider.deleteCloudNotification(notif),
+                                        child: const Padding(
+                                          padding: EdgeInsets.all(2),
+                                          child: Icon(Icons.delete_outline_rounded, size: 15, color: Color(0xFFDC2626)),
+                                        ),
+                                      ),
+                                    ],
                                   ],
                                 ),
                                 const SizedBox(height: 5),

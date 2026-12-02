@@ -1482,13 +1482,169 @@ class _PlantAdminTeamTab extends StatelessWidget {
 class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
   const _PlantAdminCorporateAssignmentTab();
 
-  void _showEditCorporateDialog(BuildContext context, ActivityModel act, StandardWorkProvider provider) {
+  String _formatDaysLabel(String diasRaw) {
+    const map = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb', 7: 'Dom'};
+    final nums = diasRaw
+        .split(',')
+        .map((e) => int.tryParse(e.trim()))
+        .whereType<int>()
+        .toList()
+      ..sort();
+    if (nums.isEmpty) return 'Lun-Vie';
+    if (nums.length == 5 && nums.first == 1 && nums.last == 5) return 'Lun-Vie';
+    if (nums.length == 6 && nums.first == 1 && nums.last == 6) return 'Lun-Sáb';
+    return nums.map((d) => map[d] ?? '$d').join(', ');
+  }
+
+  Widget _corpChip(String text, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: color),
+      ),
+    );
+  }
+
+  Future<void> _showInspectCorporateDialog(BuildContext context, ActivityModel act, StandardWorkProvider provider) async {
+    final subtasks = act.id != null ? await provider.getSubtasksForActivity(act.id!) : <ActivitySubtaskModel>[];
+    if (!context.mounted) return;
+    final isMeeting = act.tipoActividad == 'registro';
+    final hasPlan = act.requierePlanAccion || act.planAccionObligatorio;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: Row(
+          children: [
+            Icon(isMeeting ? Icons.groups_rounded : Icons.fact_check_rounded, color: const Color(0xFF002F6C)),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(act.nombre, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+            ),
+          ],
+        ),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (act.descripcion.isNotEmpty) ...[
+                  Text(act.descripcion, style: const TextStyle(fontSize: 12.5, color: Color(0xFF475569))),
+                  const SizedBox(height: 12),
+                ],
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: [
+                    _corpChip(isMeeting ? '👥 Registro / Reunión' : '⚡ Ejecución Operativa', const Color(0xFF002F6C)),
+                    _corpChip('🕒 ${act.timeStart} - ${act.timeEnd}', const Color(0xFF007AFF)),
+                    _corpChip('📅 ${_formatDaysLabel(act.dias)}', const Color(0xFF475569)),
+                    _corpChip('Prioridad: ${act.prioridad}', act.prioridad == 'Alta' ? const Color(0xFFDC2626) : const Color(0xFFF59E0B)),
+                    if (hasPlan)
+                      _corpChip(
+                        act.planAccionObligatorio ? '🚩 Plan Obligatorio' : '🚩 Con Plan de Acción',
+                        const Color(0xFFD97706),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                const Divider(height: 1),
+                const SizedBox(height: 12),
+                Text(
+                  'Subtareas / Pasos (${subtasks.length})',
+                  style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                ),
+                const SizedBox(height: 8),
+                if (subtasks.isEmpty)
+                  const Text(
+                    'Sin subtareas configuradas. Puedes agregar pasos desde Editar.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  )
+                else
+                  ...subtasks.asMap().entries.map((e) {
+                    final idx = e.key + 1;
+                    final s = e.value;
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF8FAFC),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFE2E8F0)),
+                      ),
+                      child: Row(
+                        children: [
+                          CircleAvatar(
+                            radius: 11,
+                            backgroundColor: const Color(0xFF002F6C),
+                            child: Text('$idx', style: const TextStyle(fontSize: 10, color: Colors.white, fontWeight: FontWeight.bold)),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(s.nombre, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF0F172A))),
+                          ),
+                          if (s.requiereFoto) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.camera_alt_rounded, size: 14, color: Color(0xFF007AFF))),
+                          if (s.requiereComentario) const Padding(padding: EdgeInsets.only(left: 4), child: Icon(Icons.chat_bubble_outline_rounded, size: 14, color: Color(0xFFF59E0B))),
+                        ],
+                      ),
+                    );
+                  }),
+              ],
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
+          OutlinedButton.icon(
+            onPressed: () {
+              Navigator.pop(ctx);
+              _showEditCorporateDialog(context, act, provider);
+            },
+            icon: const Icon(Icons.edit_outlined, size: 16),
+            label: const Text('Editar'),
+          ),
+          ElevatedButton.icon(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C), foregroundColor: Colors.white),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _showAssignModal(context, act, provider);
+            },
+            icon: const Icon(Icons.touch_app_rounded, size: 16),
+            label: const Text('Asignar'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _showEditCorporateDialog(BuildContext context, ActivityModel act, StandardWorkProvider provider) async {
+    final loadedSubs = act.id != null ? await provider.getSubtasksForActivity(act.id!) : <ActivitySubtaskModel>[];
+    if (!context.mounted) return;
     final nameCtrl = TextEditingController(text: act.nombre);
     final descCtrl = TextEditingController(text: act.descripcion);
     final startCtrl = TextEditingController(text: act.timeStart);
     final endCtrl = TextEditingController(text: act.timeEnd);
+    final stepCtrl = TextEditingController();
     String priority = ['Alta', 'Media', 'Baja'].contains(act.prioridad) ? act.prioridad : 'Alta';
+    bool reqPlan = act.requierePlanAccion || act.planAccionObligatorio;
+    bool planMandatory = act.planAccionObligatorio;
+    final selectedDays = act.dias
+        .split(',')
+        .map((e) => int.tryParse(e.trim()))
+        .whereType<int>()
+        .toSet();
+    if (selectedDays.isEmpty) selectedDays.addAll([1, 2, 3, 4, 5]);
+    final editableSubs = List<ActivitySubtaskModel>.from(loadedSubs);
     bool saving = false;
+    const dayNames = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb'};
 
     showDialog(
       context: context,
@@ -1502,52 +1658,148 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
               Text('Editar Actividad', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
             ],
           ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: nameCtrl,
-                  decoration: const InputDecoration(labelText: 'Nombre *'),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: descCtrl,
-                  maxLines: 2,
-                  decoration: const InputDecoration(labelText: 'Descripción'),
-                ),
-                const SizedBox(height: 10),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: startCtrl,
-                        decoration: const InputDecoration(labelText: 'Hora Inicio'),
+          content: SizedBox(
+            width: 450,
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Nombre *'),
+                  ),
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: descCtrl,
+                    maxLines: 2,
+                    decoration: const InputDecoration(labelText: 'Descripción'),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: startCtrl,
+                          decoration: const InputDecoration(labelText: 'Hora Inicio'),
+                        ),
                       ),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: endCtrl,
-                        decoration: const InputDecoration(labelText: 'Hora Fin'),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: TextField(
+                          controller: endCtrl,
+                          decoration: const InputDecoration(labelText: 'Hora Fin'),
+                        ),
                       ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  DropdownButtonFormField<String>(
+                    initialValue: priority,
+                    decoration: const InputDecoration(labelText: 'Prioridad'),
+                    items: const [
+                      DropdownMenuItem(value: 'Alta', child: Text('Alta')),
+                      DropdownMenuItem(value: 'Media', child: Text('Media')),
+                      DropdownMenuItem(value: 'Baja', child: Text('Baja')),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setDlgState(() => priority = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  const Text('Días que aplica', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                  const SizedBox(height: 6),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: dayNames.entries.map((e) {
+                      final active = selectedDays.contains(e.key);
+                      return FilterChip(
+                        label: Text(e.value, style: TextStyle(fontSize: 11, color: active ? Colors.white : const Color(0xFF0F172A))),
+                        selected: active,
+                        selectedColor: const Color(0xFF002F6C),
+                        checkmarkColor: Colors.white,
+                        onSelected: (v) {
+                          setDlgState(() {
+                            if (v) {
+                              selectedDays.add(e.key);
+                            } else if (selectedDays.length > 1) {
+                              selectedDays.remove(e.key);
+                            }
+                          });
+                        },
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Incluir Plan de Acción', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    value: reqPlan,
+                    onChanged: (v) => setDlgState(() {
+                      reqPlan = v;
+                      if (!v) planMandatory = false;
+                    }),
+                  ),
+                  if (reqPlan)
+                    SwitchListTile(
+                      dense: true,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text('¿Plan obligatorio para cerrar?', style: TextStyle(fontSize: 12.5)),
+                      value: planMandatory,
+                      onChanged: (v) => setDlgState(() => planMandatory = v),
                     ),
-                  ],
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  initialValue: priority,
-                  decoration: const InputDecoration(labelText: 'Prioridad'),
-                  items: const [
-                    DropdownMenuItem(value: 'Alta', child: Text('Alta')),
-                    DropdownMenuItem(value: 'Media', child: Text('Media')),
-                    DropdownMenuItem(value: 'Baja', child: Text('Baja')),
-                  ],
-                  onChanged: (v) {
-                    if (v != null) setDlgState(() => priority = v);
-                  },
-                ),
-              ],
+                  const Divider(height: 16),
+                  Text('Subtareas / Pasos (${editableSubs.length})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
+                  const SizedBox(height: 6),
+                  ...editableSubs.asMap().entries.map((entry) {
+                    final idx = entry.key;
+                    final s = entry.value;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 4),
+                      child: Row(
+                        children: [
+                          Expanded(child: Text('${idx + 1}. ${s.nombre}', style: const TextStyle(fontSize: 12))),
+                          IconButton(
+                            visualDensity: VisualDensity.compact,
+                            icon: const Icon(Icons.delete_outline_rounded, size: 16, color: Color(0xFFDC2626)),
+                            onPressed: () => setDlgState(() => editableSubs.removeAt(idx)),
+                          ),
+                        ],
+                      ),
+                    );
+                  }),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: TextField(
+                          controller: stepCtrl,
+                          decoration: const InputDecoration(hintText: 'Nuevo paso / subtarea...', isDense: true),
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Agregar paso',
+                        icon: const Icon(Icons.add_circle_rounded, color: Color(0xFF002F6C)),
+                        onPressed: () {
+                          final txt = stepCtrl.text.trim();
+                          if (txt.isEmpty) return;
+                          setDlgState(() {
+                            editableSubs.add(ActivitySubtaskModel(
+                              activityId: act.id ?? 0,
+                              orden: editableSubs.length + 1,
+                              nombre: txt,
+                              esObligatoria: true,
+                            ));
+                            stepCtrl.clear();
+                          });
+                        },
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
           ),
           actions: [
@@ -1570,9 +1822,11 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                         fija: act.fija,
                         prioridad: priority,
                         tipoActividad: act.tipoActividad,
-                        requierePlanAccion: act.requierePlanAccion,
-                        planAccionObligatorio: act.planAccionObligatorio,
+                        requierePlanAccion: reqPlan,
+                        planAccionObligatorio: planMandatory,
                         criteriosCumplimiento: act.criteriosCumplimiento,
+                        days: selectedDays.toList()..sort(),
+                        subtasks: editableSubs,
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (context.mounted) {
@@ -1721,7 +1975,10 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                         .map((uid) => provider.allUsers.where((u) => u.id == uid).map((u) => u.nombre).firstOrNull ?? uid)
                         .join(', ');
 
-                return Container(
+                return InkWell(
+                  onTap: () => _showInspectCorporateDialog(context, act, provider),
+                  borderRadius: BorderRadius.circular(16),
+                  child: Container(
                   decoration: BoxDecoration(
                     color: Colors.white,
                     borderRadius: BorderRadius.circular(16),
@@ -1757,6 +2014,18 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                           Text(act.descripcion, style: TextStyle(fontSize: 11, color: Colors.grey.shade600)),
                         ],
                         const SizedBox(height: 8),
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
+                          children: [
+                            _corpChip(act.tipoActividad == 'registro' ? '👥 Reunión' : '⚡ Ejecución', const Color(0xFF002F6C)),
+                            _corpChip('📅 ${_formatDaysLabel(act.dias)}', const Color(0xFF475569)),
+                            if (act.requierePlanAccion || act.planAccionObligatorio)
+                              _corpChip(act.planAccionObligatorio ? '🚩 Plan Obligatorio' : '🚩 Con Plan', const Color(0xFFD97706)),
+                            _corpChip(act.prioridad, act.prioridad == 'Alta' ? const Color(0xFFDC2626) : const Color(0xFF007AFF)),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                           decoration: BoxDecoration(
@@ -1779,11 +2048,17 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
                             Expanded(
-                              child: Text('${act.area} · ${act.category}', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
+                              child: Text('${act.area} · Toca para inspeccionar pasos', overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
                             ),
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
+                                IconButton(
+                                  tooltip: 'Inspeccionar actividad y subtareas',
+                                  visualDensity: VisualDensity.compact,
+                                  icon: const Icon(Icons.visibility_outlined, size: 18, color: Color(0xFF007AFF)),
+                                  onPressed: () => _showInspectCorporateDialog(context, act, provider),
+                                ),
                                 IconButton(
                                   tooltip: 'Editar actividad',
                                   visualDensity: VisualDensity.compact,
@@ -1811,6 +2086,7 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                       ],
                     ),
                   ),
+                ),
                 );
               },
             ),

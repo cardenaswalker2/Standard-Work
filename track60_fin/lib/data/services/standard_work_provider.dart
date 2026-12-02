@@ -1021,9 +1021,12 @@ class StandardWorkProvider with ChangeNotifier {
               : (rawType == 'assignment' ? 'assignment' : 'corporate_assignment');
           final titleStr = map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado';
           final bodyStr = map['mensaje']?.toString() ?? map['message']?.toString() ?? '';
-          final rawId = map['id']?.toString() ?? '$titleStr::$bodyStr::${map['createdAt'] ?? ''}';
+          final remoteNId = map['id']?.toString() ?? '';
+          final rawId = remoteNId.isNotEmpty ? remoteNId : '$titleStr::$bodyStr::${map['createdAt'] ?? ''}';
+          final intNId = _stableIntId(rawId);
+          if (remoteNId.isNotEmpty) _remoteNotificationIds[intNId] = remoteNId;
           merged.add(NotificationModel(
-            id: _stableIntId(rawId),
+            id: intNId,
             userId: _currentUser!.id,
             title: titleStr,
             body: bodyStr,
@@ -2654,6 +2657,25 @@ class StandardWorkProvider with ChangeNotifier {
       );
     }).toList();
     await SafePrefs.instance.setStringList('track60_read_notif_keys', readSet.toList());
+    notifyListeners();
+  }
+
+  final Map<int, String> _remoteNotificationIds = {};
+
+  /// Elimina una notificación definitivamente de MongoDB Atlas (Super/Ultra Admin) y de la lista local
+  Future<void> deleteCloudNotification(NotificationModel notif) async {
+    final rId = notif.id != null ? _remoteNotificationIds[notif.id!] : null;
+    if (rId != null && await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.delete('/notifications/$rId');
+      } catch (e) {
+        debugPrint('Error eliminando notificación cloud: $e');
+      }
+    }
+    final existing = (await SafePrefs.instance.getStringList('track60_dismissed_notif_keys')) ?? [];
+    final dismissedSet = existing.toSet()..add('${notif.title}::${notif.body}');
+    await SafePrefs.instance.setStringList('track60_dismissed_notif_keys', dismissedSet.toList());
+    _notifications.removeWhere((n) => n.id == notif.id && n.title == notif.title && n.body == notif.body);
     notifyListeners();
   }
 
