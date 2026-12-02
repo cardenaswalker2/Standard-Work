@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 import '../../core/config/api_config.dart';
+import '../../core/widgets/action_plan_dialog.dart';
+import '../../core/widgets/notifications_sheet.dart';
 import '../../data/models/app_models.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/standard_work_provider.dart';
@@ -144,6 +146,11 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
         if (_latencyHistory.length > 14) _latencyHistory.removeAt(0);
         if (!_backendHealthy) _pushError('HTTP ${res.statusCode} en /actuator/health');
       });
+      if (_latencyHistory.length == 1) {
+        Future.delayed(const Duration(milliseconds: 700), () {
+          if (mounted) _checkBackendHealth();
+        });
+      }
     } catch (e) {
       sw.stop();
       if (!mounted) return;
@@ -457,6 +464,46 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
             label: _isLive ? 'En Vivo' : 'Pausado',
             color: _isLive ? _green : _muted,
             onTap: () => setState(() => _isLive = !_isLive),
+          ),
+          const SizedBox(width: 8),
+          Stack(
+            clipBehavior: Clip.none,
+            children: [
+              _AppleIconButton(
+                icon: Icons.notifications_outlined,
+                tooltip: 'Notificaciones',
+                onTap: () {
+                  showModalBottomSheet(
+                    context: context,
+                    isScrollControlled: true,
+                    backgroundColor: Colors.transparent,
+                    builder: (_) => NotificationsSheet(
+                      notifications: provider.notifications,
+                      onMarkAsRead: (id) => provider.markNotificationAsRead(id),
+                      onMarkAllAsRead: () => provider.markAllNotificationsAsRead(),
+                    ),
+                  );
+                },
+              ),
+              if (provider.unreadNotificationsCount > 0)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: IgnorePointer(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                      decoration: BoxDecoration(
+                        color: _red,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: Text(
+                        provider.unreadNotificationsCount > 99 ? '99+' : '${provider.unreadNotificationsCount}',
+                        style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
           ),
           const SizedBox(width: 8),
           _AppleIconButton(
@@ -1468,13 +1515,25 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
           ),
         ),
         const SizedBox(height: 12),
-        if (provider.allPlants.isNotEmpty) ...[
-          _AppleCard(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Plantas y Procesos (${provider.allPlants.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
-                const SizedBox(height: 8),
+        _AppleCard(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text('Plantas y Procesos (${provider.allPlants.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+                  TextButton.icon(
+                    onPressed: () => _showCreatePlantDialog(context, provider),
+                    icon: const Icon(Icons.add_business_rounded, size: 16, color: _blue),
+                    label: const Text('Nueva Planta', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _blue)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 6),
+              if (provider.allPlants.isEmpty)
+                const Text('No hay plantas registradas aún.', style: TextStyle(fontSize: 12, color: _muted))
+              else
                 ...provider.allPlants.map((p) => Padding(
                       padding: const EdgeInsets.only(bottom: 6),
                       child: Row(
@@ -1495,11 +1554,71 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
                         ],
                       ),
                     )),
-              ],
-            ),
+            ],
           ),
-          const SizedBox(height: 12),
-        ],
+        ),
+        const SizedBox(height: 12),
+        Builder(
+          builder: (context) {
+            final filteredPlans = _reportPlantFilter == 'ALL'
+                ? provider.proPlans
+                : provider.proPlans.where((p) => p.plantId == _reportPlantFilter).toList();
+            return _AppleCard(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Planes de Acción (${filteredPlans.length})', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: _ink)),
+                  const SizedBox(height: 8),
+                  if (filteredPlans.isEmpty)
+                    const Text('Sin planes de acción en este filtro.', style: TextStyle(fontSize: 12, color: _muted))
+                  else
+                    ...filteredPlans.take(25).map((p) {
+                      final pct = (p.porcentajeAvance * 100).round();
+                      final isDone = p.estado == 'Cumplido';
+                      return Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Icon(isDone ? Icons.flag_rounded : Icons.outlined_flag_rounded, size: 18, color: isDone ? _green : _orange),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    p.plan.isNotEmpty ? p.plan : (p.activityNombre ?? 'Plan de Acción'),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: _ink),
+                                  ),
+                                  Text(
+                                    '${_plantName(provider.allPlants, p.plantId)} · Resp: ${p.responsable} · ${p.estado} ($pct%)',
+                                    style: const TextStyle(fontSize: 11, color: _muted),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            IconButton(
+                              tooltip: 'Editar plan',
+                              icon: const Icon(Icons.edit_outlined, size: 18, color: _blue),
+                              onPressed: () => ActionPlanDialog.show(context: context, existingPlan: p),
+                            ),
+                            if (p.id != null)
+                              IconButton(
+                                tooltip: 'Eliminar plan',
+                                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _red),
+                                onPressed: () => _confirmDeletePlan(context, provider, p),
+                              ),
+                          ],
+                        ),
+                      );
+                    }),
+                ],
+              ),
+            );
+          },
+        ),
+        const SizedBox(height: 12),
         ...list.take(40).map((a) => Padding(
               padding: const EdgeInsets.only(bottom: 8),
               child: _AppleCard(
@@ -1846,6 +1965,86 @@ class _UltraAdminShellScreenState extends State<UltraAdminShellScreen> {
         const SnackBar(content: Text('Libro Excel (.xlsx) generado')),
       );
     }
+  }
+
+  void _showCreatePlantDialog(BuildContext context, StandardWorkProvider provider) {
+    final nameCtrl = TextEditingController();
+    final codeCtrl = TextEditingController();
+    final locCtrl = TextEditingController();
+    bool saving = false;
+
+    showDialog(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) => AlertDialog(
+          title: const Text('Nueva Planta / Proceso'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Nombre *', hintText: 'Ej. Planta Extrusa')),
+              const SizedBox(height: 10),
+              TextField(controller: codeCtrl, decoration: const InputDecoration(labelText: 'Código *', hintText: 'Ej. EXT')),
+              const SizedBox(height: 10),
+              TextField(controller: locCtrl, decoration: const InputDecoration(labelText: 'Ubicación', hintText: 'Ej. Funza - Mosquera')),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: saving ? null : () => Navigator.pop(ctx), child: const Text('Cancelar')),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(backgroundColor: _blue, foregroundColor: Colors.white),
+              onPressed: saving
+                  ? null
+                  : () async {
+                      final nombre = nameCtrl.text.trim();
+                      final codigo = codeCtrl.text.trim().toUpperCase();
+                      if (nombre.isEmpty || codigo.isEmpty) return;
+                      setDlgState(() => saving = true);
+                      await provider.createPlant(
+                        id: 'PL-$codigo',
+                        codigo: codigo,
+                        nombre: nombre,
+                        ubicacion: locCtrl.text.trim().isEmpty ? 'Sede Darnel' : locCtrl.text.trim(),
+                        adminId: provider.currentUser?.id ?? 'ULTRA',
+                      );
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) {
+                        ScaffoldMessenger.of(this.context).showSnackBar(
+                          SnackBar(content: Text('Planta "$nombre" creada')),
+                        );
+                      }
+                    },
+              child: Text(saving ? 'Creando...' : 'Crear Planta'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeletePlan(BuildContext context, StandardWorkProvider provider, ProPlanModel plan) {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Eliminar Plan de Acción'),
+        content: Text('¿Seguro que deseas eliminar "${plan.plan}"?'),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: _red, foregroundColor: Colors.white),
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await provider.deleteProPlan(plan.id!);
+              if (mounted) {
+                ScaffoldMessenger.of(this.context).showSnackBar(
+                  const SnackBar(content: Text('Plan de acción eliminado')),
+                );
+              }
+            },
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _confirmDeletePlant(BuildContext context, StandardWorkProvider provider, PlantModel plant) {
