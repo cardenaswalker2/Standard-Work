@@ -234,5 +234,20 @@ public class ActivityController {
         }
         return ApiResponse.ok(instanceRepository.save(inst), "Actividad reportada");
     }
+
+    @PatchMapping("/instances/{id}/reopen")
+    public ApiResponse<ActivityInstanceDocument> reopenInstance(@PathVariable String id) {
+        var current = scope.currentUser();
+        ActivityInstanceDocument inst = instanceRepository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Instancia no encontrada"));
+        scope.requirePlantAccess(inst.getPlantId());
+        if ("operador".equalsIgnoreCase(current.getRol()) && !inst.getUserId().equals(current.getUserId())) {
+            throw ApiException.forbidden("No puedes modificar actividades de otro colaborador");
+        }
+        inst.setDone(false);
+        inst.setState("Pendiente");
+        inst.setCompletedAt(null);
+        return ApiResponse.ok(instanceRepository.save(inst), "Actividad reabierta a pendiente");
+    }
 }
 

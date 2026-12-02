@@ -43,7 +43,7 @@ class OperatorDashboardScreen extends StatefulWidget {
 class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   int _currentScreenIndex = 0;
 
-  int _dayFilter = 0; // 0 = Todos
+  int _dayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1; // Día actual por defecto
   String _statusFilter = 'Todas'; // Todas, Pendientes, Completadas
   String _searchQuery = '';
   bool _scheduleMode = false;
@@ -483,136 +483,152 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
     }).toList()
       ..sort((a, b) => a.timeStart.compareTo(b.timeStart));
 
-    return RefreshIndicator(
-      onRefresh: () => provider.refreshData(),
-      child: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
+    return Column(
+      children: [
+        // Encabezado fijo (KPIs + barra de búsqueda + filtros + Lista/Horario)
+        Container(
+          color: _kOpBg,
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          child: Column(
             children: [
-              Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kOpBlue, Icons.layers_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kOpGreen, Icons.check_circle_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kOpRed, Icons.pending_actions_rounded)),
-              const SizedBox(width: 8),
-              Expanded(child: _buildBentoKpi('Avance', '${pct.toStringAsFixed(0)}%', _kOpNavy, Icons.insights_rounded)),
-            ],
-          ),
-          const SizedBox(height: 10),
-          Container(
-            padding: const EdgeInsets.all(12),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: _kOpBorder),
-            ),
-            child: Column(
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              Row(
+                children: [
+                  Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kOpBlue, Icons.layers_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kOpGreen, Icons.check_circle_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kOpRed, Icons.pending_actions_rounded)),
+                  const SizedBox(width: 8),
+                  Expanded(child: _buildBentoKpi('Avance', '${pct.toStringAsFixed(0)}%', _kOpNavy, Icons.insights_rounded)),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _kOpBorder),
+                ),
+                child: Column(
                   children: [
-                    const Text('Progreso de mi Jornada', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _kOpNavy)),
-                    Text(
-                      '$doneCount de ${allMy.length} (${pct.toStringAsFixed(0)}%)',
-                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: pct >= 80 ? _kOpGreen : _kOpNavy),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Progreso de mi Jornada', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _kOpNavy)),
+                        Text(
+                          '$doneCount de ${allMy.length} (${pct.toStringAsFixed(0)}%)',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pct >= 80 ? _kOpGreen : _kOpNavy),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: allMy.isEmpty ? 0.0 : (doneCount / allMy.length),
+                        minHeight: 6,
+                        backgroundColor: const Color(0xFFFEE2E2),
+                        valueColor: AlwaysStoppedAnimation<Color>(pct >= 80 ? _kOpGreen : (pct >= 40 ? _kOpAmber : _kOpBlue)),
+                      ),
                     ),
                   ],
                 ),
-                const SizedBox(height: 8),
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(6),
-                  child: LinearProgressIndicator(
-                    value: allMy.isEmpty ? 0.0 : (doneCount / allMy.length),
-                    minHeight: 8,
-                    backgroundColor: const Color(0xFFFEE2E2),
-                    valueColor: AlwaysStoppedAnimation<Color>(pct >= 80 ? _kOpGreen : (pct >= 40 ? _kOpAmber : _kOpBlue)),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-          TextField(
-            onChanged: (v) => setState(() => _searchQuery = v.trim()),
-            decoration: InputDecoration(
-              hintText: 'Buscar actividad o área...',
-              prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kOpMuted),
-              filled: true,
-              fillColor: Colors.white,
-              contentPadding: const EdgeInsets.symmetric(vertical: 10),
-              border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
-              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
-            ),
-          ),
-          const SizedBox(height: 10),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _dayChip(0, 'Todos'),
-                for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
-              ],
-            ),
-          ),
-          const SizedBox(height: 8),
-          Row(
-            children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Todas', 'Pendientes', 'Completadas'].map((lbl) {
-                      final selected = _statusFilter == lbl;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kOpText)),
-                          selected: selected,
-                          selectedColor: _kOpBlue,
-                          backgroundColor: Colors.white,
-                          side: BorderSide(color: selected ? _kOpBlue : _kOpBorder),
-                          onSelected: (_) => setState(() => _statusFilter = lbl),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+              ),
+              const SizedBox(height: 10),
+              TextField(
+                onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                decoration: InputDecoration(
+                  hintText: 'Buscar actividad o área...',
+                  prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kOpMuted),
+                  filled: true,
+                  fillColor: Colors.white,
+                  isDense: true,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
                 ),
               ),
-              SegmentedButton<bool>(
-                segments: const [
-                  ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
-                  ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
-                ],
-                selected: {_scheduleMode},
-                onSelectionChanged: (s) => setState(() => _scheduleMode = s.first),
-                style: ButtonStyle(
-                  visualDensity: VisualDensity.compact,
-                  backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kOpNavy : Colors.white),
-                  foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kOpText),
+              const SizedBox(height: 8),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _dayChip(0, 'Todos'),
+                    for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
+                  ],
                 ),
+              ),
+              const SizedBox(height: 6),
+              Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: ['Todas', 'Pendientes', 'Completadas'].map((lbl) {
+                          final selected = _statusFilter == lbl;
+                          return Padding(
+                            padding: const EdgeInsets.only(right: 6),
+                            child: ChoiceChip(
+                              label: Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kOpText)),
+                              selected: selected,
+                              selectedColor: _kOpBlue,
+                              backgroundColor: Colors.white,
+                              side: BorderSide(color: selected ? _kOpBlue : _kOpBorder),
+                              onSelected: (_) => setState(() => _statusFilter = lbl),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ),
+                  ),
+                  SegmentedButton<bool>(
+                    segments: const [
+                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
+                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
+                    ],
+                    selected: {_scheduleMode},
+                    onSelectionChanged: (s) => setState(() => _scheduleMode = s.first),
+                    style: ButtonStyle(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kOpNavy : Colors.white),
+                      foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kOpText),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          const SizedBox(height: 14),
-          if (filtered.isEmpty)
-            Container(
-              padding: const EdgeInsets.all(36),
-              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _kOpBorder)),
-              child: const Column(
-                children: [
-                  Icon(Icons.check_circle_outline_rounded, size: 42, color: _kOpMuted),
-                  SizedBox(height: 10),
-                  Text('No hay actividades para este filtro', style: TextStyle(fontWeight: FontWeight.w700, color: _kOpMuted)),
-                ],
-              ),
-            )
-          else if (_scheduleMode)
-            ..._buildScheduleView(context, filtered)
-          else
-            ...filtered.map((item) => _buildActivityCard(context, provider, item)),
-        ],
-      ),
+        ),
+        const Divider(height: 1, color: _kOpBorder),
+        Expanded(
+          child: RefreshIndicator(
+            onRefresh: () => provider.refreshData(),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
+              children: [
+                if (filtered.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(36),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(18), border: Border.all(color: _kOpBorder)),
+                    child: const Column(
+                      children: [
+                        Icon(Icons.check_circle_outline_rounded, size: 42, color: _kOpMuted),
+                        SizedBox(height: 10),
+                        Text('No hay actividades para este filtro', style: TextStyle(fontWeight: FontWeight.w700, color: _kOpMuted)),
+                      ],
+                    ),
+                  )
+                else if (_scheduleMode)
+                  ..._buildScheduleView(context, filtered)
+                else
+                  ...filtered.map((item) => _buildActivityCard(context, provider, item)),
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -671,7 +687,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
             ...list.map((inst) {
               final st = _statusStyle(inst);
               return InkWell(
-                onTap: () => _handleCompleteActivity(context, inst),
+                onTap: () => _openActivityActionsSheet(context, Provider.of<StandardWorkProvider>(context, listen: false), inst),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -713,143 +729,257 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
     }).toList();
   }
 
-  Widget _buildActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance item) {
+  void _openActivityActionsSheet(BuildContext context, StandardWorkProvider provider, ActivityInstance item) {
     final st = _statusStyle(item);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: st.bg,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: st.border, width: 1.4),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
+        child: SafeArea(
+          top: false,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kOpText)),
-                    const SizedBox(height: 2),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          '${_kOpDayNames[item.day] ?? ""} · ${item.timeStart}-${item.timeEnd} · ${item.area}',
-                          style: const TextStyle(fontSize: 11, color: _kOpMuted, fontWeight: FontWeight.w600),
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: 0.85),
-                            borderRadius: BorderRadius.circular(6),
-                            border: Border.all(color: _kOpBorder),
-                          ),
-                          child: Text(
-                            item.fija ? 'Fija' : 'Reprogramable',
-                            style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _kOpNavy),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+              Center(
+                child: Container(
+                  width: 42,
+                  height: 4,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(2)),
                 ),
               ),
-              _buildStatusBadge(item),
-            ],
-          ),
-          if (item.descripcion.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(item.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kOpText)),
-          ],
-          if (item.subtasksTotal > 0) ...[
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                Expanded(
-                  child: ClipRRect(
-                    borderRadius: BorderRadius.circular(4),
-                    child: LinearProgressIndicator(
-                      value: item.subtasksReported / item.subtasksTotal,
-                      minHeight: 5,
-                      backgroundColor: Colors.white,
-                      valueColor: AlwaysStoppedAnimation<Color>(st.accent),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(item.nombre, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: _kOpText)),
+                  ),
+                  _buildStatusBadge(item),
+                ],
+              ),
+              const SizedBox(height: 4),
+              Text(
+                '${_kOpDayNames[item.day] ?? ""} · ${item.timeStart}-${item.timeEnd} · ${item.area}',
+                style: const TextStyle(fontSize: 12, color: _kOpMuted, fontWeight: FontWeight.w600),
+              ),
+              if (item.descripcion.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(item.descripcion, style: const TextStyle(fontSize: 13, color: _kOpText)),
+              ],
+              const SizedBox(height: 16),
+              const Divider(height: 1),
+              const SizedBox(height: 12),
+              if (!item.done)
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _handleCompleteActivity(context, item);
+                    },
+                    icon: const Icon(Icons.play_arrow_rounded, color: Colors.white),
+                    label: Text(
+                      item.tipoActividad == 'registro' ? 'Registrar / Cerrar Actividad' : 'Ejecutar / Completar Actividad',
+                      style: const TextStyle(fontWeight: FontWeight.w700, color: Colors.white),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: _kOpNavy,
+                      padding: const EdgeInsets.symmetric(vertical: 13),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                )
+              else if (item.id != null)
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () async {
+                      Navigator.pop(ctx);
+                      await provider.reopenActivityInstance(item.id!);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(content: Text('Actividad devuelta a Pendiente')),
+                        );
+                      }
+                    },
+                    icon: const Icon(Icons.undo_rounded, color: _kOpRed),
+                    label: const Text(
+                      'Marcar como No Hecha (Volver a Pendiente)',
+                      style: TextStyle(fontWeight: FontWeight.w700, color: _kOpRed),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _kOpRed.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                Text(
-                  '${item.subtasksReported}/${item.subtasksTotal} pasos',
-                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: st.accent),
+              if (item.subtasksTotal > 0) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openSubtasksModal(context, item);
+                    },
+                    icon: Icon(Icons.checklist_rounded, color: st.accent),
+                    label: Text('Subtareas (${item.subtasksReported}/${item.subtasksTotal})', style: const TextStyle(fontWeight: FontWeight.w700)),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _kOpBlue,
+                      side: const BorderSide(color: _kOpBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
                 ),
+              ],
+              if (item.requierePlanAccion || item.planAccionObligatorio) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      ActionPlanDialog.show(context: context, instance: item, isMandatoryForActivity: item.planAccionObligatorio);
+                    },
+                    icon: const Icon(Icons.flag_rounded, color: _kOpAmber),
+                    label: const Text('Plan de Acción', style: TextStyle(fontWeight: FontWeight.w700, color: _kOpAmber)),
+                    style: OutlinedButton.styleFrom(
+                      side: BorderSide(color: _kOpAmber.withValues(alpha: 0.5)),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+              if (!item.fija && !item.done) ...[
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(ctx);
+                      _openReprogramming(context, item);
+                    },
+                    icon: const Icon(Icons.event_repeat_rounded, color: _kOpMuted),
+                    label: const Text('Reprogramar', style: TextStyle(fontWeight: FontWeight.w700, color: _kOpMuted)),
+                    style: OutlinedButton.styleFrom(
+                      side: const BorderSide(color: _kOpBorder),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance item) {
+    final st = _statusStyle(item);
+    return InkWell(
+      onTap: () => _openActivityActionsSheet(context, provider, item),
+      borderRadius: BorderRadius.circular(16),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          color: st.bg,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: st.border, width: 1.4),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(item.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kOpText)),
+                      const SizedBox(height: 2),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            '${_kOpDayNames[item.day] ?? ""} · ${item.timeStart}-${item.timeEnd} · ${item.area}',
+                            style: const TextStyle(fontSize: 11, color: _kOpMuted, fontWeight: FontWeight.w600),
+                          ),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.85),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: _kOpBorder),
+                            ),
+                            child: Text(
+                              item.fija ? 'Fija' : 'Reprogramable',
+                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _kOpNavy),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                _buildStatusBadge(item),
+              ],
+            ),
+            if (item.descripcion.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(item.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kOpText)),
+            ],
+            if (item.subtasksTotal > 0) ...[
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(4),
+                      child: LinearProgressIndicator(
+                        value: item.subtasksReported / item.subtasksTotal,
+                        minHeight: 5,
+                        backgroundColor: Colors.white,
+                        valueColor: AlwaysStoppedAnimation<Color>(st.accent),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    '${item.subtasksReported}/${item.subtasksTotal} pasos',
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: st.accent),
+                  ),
+                ],
+              ),
+            ],
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Text(
+                  item.done ? 'Toca para ver o deshacer' : 'Toca para registrar, subtareas o plan',
+                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: st.accent.withValues(alpha: 0.85)),
+                ),
+                const Spacer(),
+                Icon(Icons.chevron_right_rounded, size: 16, color: st.accent),
               ],
             ),
           ],
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 6,
-            children: [
-              if (!item.done)
-                ElevatedButton.icon(
-                  onPressed: () => _handleCompleteActivity(context, item),
-                  icon: const Icon(Icons.play_arrow_rounded, size: 16, color: Colors.white),
-                  label: Text(
-                    item.tipoActividad == 'registro' ? 'Registrar' : 'Ejecutar',
-                    style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-                  ),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _kOpNavy,
-                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              if (item.subtasksTotal > 0)
-                OutlinedButton.icon(
-                  onPressed: () => _openSubtasksModal(context, item),
-                  icon: const Icon(Icons.checklist_rounded, size: 15),
-                  label: Text('Subtareas (${item.subtasksReported}/${item.subtasksTotal})', style: const TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _kOpBlue,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: _kOpBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              if (!item.fija && !item.done)
-                OutlinedButton.icon(
-                  onPressed: () => _openReprogramming(context, item),
-                  icon: const Icon(Icons.event_repeat_rounded, size: 15),
-                  label: const Text('Reprogramar', style: TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _kOpMuted,
-                    backgroundColor: Colors.white,
-                    side: const BorderSide(color: _kOpBorder),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-              if (item.requierePlanAccion)
-                OutlinedButton.icon(
-                  onPressed: () => ActionPlanDialog.show(context: context, instance: item, isMandatoryForActivity: item.planAccionObligatorio),
-                  icon: const Icon(Icons.flag_rounded, size: 15),
-                  label: const Text('Plan de Acción', style: TextStyle(fontSize: 11)),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: _kOpAmber,
-                    backgroundColor: Colors.white,
-                    side: BorderSide(color: _kOpAmber.withValues(alpha: 0.5)),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
-            ],
-          ),
-        ],
+        ),
       ),
     );
   }
