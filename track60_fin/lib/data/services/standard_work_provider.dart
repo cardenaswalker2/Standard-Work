@@ -1362,6 +1362,8 @@ class StandardWorkProvider with ChangeNotifier {
     String criteriosCumplimiento = '',
     List<String>? targetPlantIds,
     List<String>? targetUserIds,
+    bool skipRefresh = false,
+    bool skipNotification = false,
   }) async {
     if (_currentUser == null || !_currentUser!.isSuperAdmin) return;
 
@@ -1451,25 +1453,27 @@ class StandardWorkProvider with ChangeNotifier {
         }
 
         // Notificar al Admin de Planta correspondiente
-        final plantName = _allPlants.where((p) => p.id == pId).map((p) => p.nombre).firstOrNull ?? pId;
-        final plantAdmins = mergedUsers.values.where((u) => u.isPlantAdmin && (u.plantId == pId || pId == 'ALL')).toList();
-        if (plantAdmins.isEmpty) {
-          await _pushNotification(
-            targetUserId: 'ALL',
-            targetPlantId: pId,
-            title: 'Nuevas Actividades de Super Admin · $plantName',
-            body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
-            type: 'corporate_assignment',
-          );
-        } else {
-          for (final admin in plantAdmins) {
+        if (!skipNotification) {
+          final plantName = _allPlants.where((p) => p.id == pId).map((p) => p.nombre).firstOrNull ?? pId;
+          final plantAdmins = mergedUsers.values.where((u) => u.isPlantAdmin && (u.plantId == pId || pId == 'ALL')).toList();
+          if (plantAdmins.isEmpty) {
             await _pushNotification(
-              targetUserId: admin.id,
+              targetUserId: 'ALL',
               targetPlantId: pId,
               title: 'Nuevas Actividades de Super Admin · $plantName',
               body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
               type: 'corporate_assignment',
             );
+          } else {
+            for (final admin in plantAdmins) {
+              await _pushNotification(
+                targetUserId: admin.id,
+                targetPlantId: pId,
+                title: 'Nuevas Actividades de Super Admin · $plantName',
+                body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
+                type: 'corporate_assignment',
+              );
+            }
           }
         }
       }
@@ -1507,14 +1511,16 @@ class StandardWorkProvider with ChangeNotifier {
             await _db.insertInstance(inst);
           }
 
-          final plantName = _allPlants.where((p) => p.id == op.plantId).map((p) => p.nombre).firstOrNull ?? op.plantId;
-          await _pushNotification(
-            targetUserId: op.id,
-            targetPlantId: op.plantId,
-            title: 'Nuevas Actividades de Super Admin · $plantName',
-            body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
-            type: 'corporate_assignment',
-          );
+          if (!skipNotification) {
+            final plantName = _allPlants.where((p) => p.id == op.plantId).map((p) => p.nombre).firstOrNull ?? op.plantId;
+            await _pushNotification(
+              targetUserId: op.id,
+              targetPlantId: op.plantId,
+              title: 'Nuevas Actividades de Super Admin · $plantName',
+              body: 'El Super Admin asignó "$nombre" para $plantName. Asígnala a tu equipo en Corporativas.',
+              type: 'corporate_assignment',
+            );
+          }
           continue;
         }
         for (final d in diasList) {
@@ -1548,13 +1554,15 @@ class StandardWorkProvider with ChangeNotifier {
           await _db.insertInstance(inst);
         }
 
-        await _pushNotification(
-          targetUserId: op.id,
-          targetPlantId: op.plantId,
-          title: 'Nueva Actividad Corporativa Asignada',
-          body: 'El Super Admin te asignó la actividad: $nombre',
-          type: 'corporate_assignment',
-        );
+        if (!skipNotification) {
+          await _pushNotification(
+            targetUserId: op.id,
+            targetPlantId: op.plantId,
+            title: 'Nueva Actividad Corporativa Asignada',
+            body: 'El Super Admin te asignó la actividad: $nombre',
+            type: 'corporate_assignment',
+          );
+        }
       }
     }
 
@@ -1569,7 +1577,450 @@ class StandardWorkProvider with ChangeNotifier {
       timestamp: DateTime.now(),
     ));
 
+    if (!skipRefresh) {
+      await refreshData();
+    }
+  }
+
+  /// Carga un paquete completo de Standard Work por código secreto (ej. YONNY / SW-YONNY)
+  Future<({int created, int skipped})> loadStandardWorkPackByCode({
+    required String code,
+    required String plantId,
+    String? targetUserId,
+    void Function(int done, int total, String current)? onProgress,
+  }) async {
+    if (_currentUser == null || !_currentUser!.isSuperAdmin) {
+      throw StateError('Solo el Super Admin puede cargar paquetes por código.');
+    }
+    final normalized = code.trim().toUpperCase();
+    if (normalized != 'YONNY' && normalized != 'SW-YONNY') {
+      throw ArgumentError('Código "$code" no reconocido. Usa YONNY o SW-YONNY.');
+    }
+
+    const pack = <({
+      String nombre,
+      String descripcion,
+      String area,
+      String category,
+      String timeStart,
+      String timeEnd,
+      String dias,
+      String tipo,
+      String prioridad,
+      bool reqPlan,
+      List<String> pasos,
+    })>[
+      (
+        nombre: 'Gemba Walk',
+        descripcion: 'Recorrido diario en piso para verificar seguridad, 5S, equipos críticos y novedades del turno.',
+        area: 'Operación y Ejecución',
+        category: 'Operación y Ejecución',
+        timeStart: '07:00',
+        timeEnd: '07:30',
+        dias: '1,2,3,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Verificar condiciones de seguridad y orden 5S', 'Revisar novedades operativas de máquinas y líneas'],
+      ),
+      (
+        nombre: "Revisión de BI's / Cubos",
+        descripcion: 'Revisión diaria de tableros BI y cubos de producción, desperdicio y eficiencia.',
+        area: 'Administración',
+        category: 'Administración',
+        timeStart: '08:00',
+        timeEnd: '08:30',
+        dias: '1,2,3,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Alta',
+        reqPlan: false,
+        pasos: ['Revisar indicadores en BI / Cubos', 'Identificar desviaciones principales del turno'],
+      ),
+      (
+        nombre: 'Tareas Pendientes, Aprobaciones y Correos',
+        descripcion: 'Gestión diaria de pendientes, aprobaciones operativas, solicitudes y correos.',
+        area: 'Administración',
+        category: 'Administración',
+        timeStart: '08:30',
+        timeEnd: '09:00',
+        dias: '1,2,3,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Media',
+        reqPlan: false,
+        pasos: ['Revisar correos y solicitudes prioritarias', 'Ejecutar aprobaciones pendientes'],
+      ),
+      (
+        nombre: 'Reunión de Piso Operacional',
+        descripcion: 'Reunión diaria de alineación operativa en piso con líderes y supervisores.',
+        area: 'Operación y Ejecución',
+        category: 'Operación y Ejecución',
+        timeStart: '09:00',
+        timeEnd: '09:30',
+        dias: '1,2,3,4,5',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar cumplimiento del día anterior y seguridad', 'Definir prioridades del turno'],
+      ),
+      (
+        nombre: 'Pre-Revisión de Mejoras y Proyectos',
+        descripcion: 'Seguimiento semanal previo a comité de mejoras y proyectos de planta.',
+        area: 'Proyectos y Mejora Continua',
+        category: 'Proyectos y Mejora Continua',
+        timeStart: '09:30',
+        timeEnd: '10:00',
+        dias: '3',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar avance de proyectos de mejora', 'Validar bloqueos y próximos entregables'],
+      ),
+      (
+        nombre: 'Semanal Poliolefina',
+        descripcion: 'Revisión semanal de resultados y productividad de línea Poliolefina.',
+        area: 'Resultados y Productividad',
+        category: 'Resultados y Productividad',
+        timeStart: '09:30',
+        timeEnd: '10:00',
+        dias: '4',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar OEE, merma y productividad Poliolefina', 'Acordar acciones correctivas'],
+      ),
+      (
+        nombre: 'Revisión RMNC y Concesiones',
+        descripcion: 'Revisión semanal de Reportes de Material No Conforme y concesiones de calidad.',
+        area: 'Calidad e Inocuidad',
+        category: 'Calidad e Inocuidad',
+        timeStart: '09:30',
+        timeEnd: '10:00',
+        dias: '5',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar RMNC abiertos y concesiones vigentes', 'Definir cierre y responsables'],
+      ),
+      (
+        nombre: 'Revisión Calidad Alertas y Reclamos',
+        descripcion: 'Revisión de alertas de calidad, trazabilidad y reclamos de clientes.',
+        area: 'Calidad e Inocuidad',
+        category: 'Calidad e Inocuidad',
+        timeStart: '10:00',
+        timeEnd: '10:30',
+        dias: '1',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Analizar alertas y reclamos activos', 'Verificar eficacia de acciones'],
+      ),
+      (
+        nombre: 'Capacidad y Productividad de Máquinas',
+        descripcion: 'Análisis de capacidad instalada, cuellos de botella y productividad de máquinas.',
+        area: 'Resultados y Productividad',
+        category: 'Resultados y Productividad',
+        timeStart: '10:00',
+        timeEnd: '10:30',
+        dias: '2',
+        tipo: 'ejecucion',
+        prioridad: 'Media',
+        reqPlan: false,
+        pasos: ['Evaluar velocidad y disponibilidad por máquina', 'Documentar oportunidades de mejora'],
+      ),
+      (
+        nombre: 'Revisión de Desarrollos de Productos POF',
+        descripcion: 'Seguimiento semanal a pruebas y desarrollos de productos POF.',
+        area: 'Proyectos y Mejora Continua',
+        category: 'Proyectos y Mejora Continua',
+        timeStart: '10:00',
+        timeEnd: '10:30',
+        dias: '3',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar estado de ensayos POF', 'Validar parámetros y próximos pasos'],
+      ),
+      (
+        nombre: '1:1 Alberto',
+        descripcion: 'Sesión semanal 1:1 de seguimiento operativo y liderazgo con Alberto.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '10:00',
+        timeEnd: '10:30',
+        dias: '5',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar KPIs y pendientes de la semana', 'Acordar compromisos y soporte'],
+      ),
+      (
+        nombre: 'Desarrollo de Competencias Operacionales',
+        descripcion: 'Seguimiento a formación técnica, entrenamiento y desarrollo de competencias del equipo.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '10:30',
+        timeEnd: '11:00',
+        dias: '2,3,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Media',
+        reqPlan: false,
+        pasos: ['Verificar avance de matriz de competencias', 'Registrar entrenamientos en piso'],
+      ),
+      (
+        nombre: '1:1 Geisson',
+        descripcion: 'Sesión semanal 1:1 de seguimiento con Geisson.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '11:30',
+        timeEnd: '12:00',
+        dias: '2',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar pendientes y proyectos asignados', 'Definir compromisos'],
+      ),
+      (
+        nombre: '1:1 Naren',
+        descripcion: 'Sesión semanal 1:1 de seguimiento con Naren.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '11:30',
+        timeEnd: '12:00',
+        dias: '3',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar pendientes del área', 'Definir compromisos'],
+      ),
+      (
+        nombre: '1:1 Emily',
+        descripcion: 'Sesión semanal 1:1 de seguimiento con Emily.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '11:30',
+        timeEnd: '12:00',
+        dias: '4',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar pendientes del área', 'Definir compromisos'],
+      ),
+      (
+        nombre: 'Semanal General Gerencia JD',
+        descripcion: 'Reunión semanal general con Gerencia JD.',
+        area: 'Resultados y Productividad',
+        category: 'Resultados y Productividad',
+        timeStart: '12:00',
+        timeEnd: '12:30',
+        dias: '1',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Presentar resultados de planta Extrusa', 'Registrar acuerdos gerenciales'],
+      ),
+      (
+        nombre: 'Revisar Planes de Acción Seguridad',
+        descripcion: 'Revisión semanal de cierre y avance de planes de acción de Seguridad / SST.',
+        area: 'Seguridad',
+        category: 'Seguridad',
+        timeStart: '12:00',
+        timeEnd: '12:30',
+        dias: '3',
+        tipo: 'ejecucion',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Verificar puntos críticos de SST', 'Validar fechas de cierre de planes'],
+      ),
+      (
+        nombre: 'Adherencia al Plan de Producción',
+        descripcion: 'Control diario de adherencia al programa de producción y cumplimiento de órdenes.',
+        area: 'Operación y Ejecución',
+        category: 'Operación y Ejecución',
+        timeStart: '13:30',
+        timeEnd: '14:00',
+        dias: '1,2,3,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Comparar producción real vs programada', 'Documentar causas de desviación'],
+      ),
+      (
+        nombre: '1:1 Edwin',
+        descripcion: 'Sesión semanal 1:1 de seguimiento con Edwin.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '14:00',
+        timeEnd: '14:30',
+        dias: '4',
+        tipo: 'registro',
+        prioridad: 'Media',
+        reqPlan: true,
+        pasos: ['Revisar pendientes y KPIs', 'Definir acuerdos'],
+      ),
+      (
+        nombre: '1:1 JJ - YL',
+        descripcion: 'Sesión semanal 1:1 entre Javier Julio y Yonny López.',
+        area: 'Liderazgo y Personas',
+        category: 'Liderazgo y Personas',
+        timeStart: '14:00',
+        timeEnd: '14:30',
+        dias: '5',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar indicadores semanales de Extrusa', 'Alinear prioridades estratégicas'],
+      ),
+      (
+        nombre: 'Revisión Semanal Extrusa Gerencia JD',
+        descripcion: 'Revisión semanal específica de Planta Extrusa con Gerencia JD.',
+        area: 'Resultados y Productividad',
+        category: 'Resultados y Productividad',
+        timeStart: '14:30',
+        timeEnd: '15:00',
+        dias: '1',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Presentar KPIs semanales de Extrusa', 'Registrar compromisos'],
+      ),
+      (
+        nombre: 'Avance Plan de Mantto EXTRUSA',
+        descripcion: 'Seguimiento semanal al plan de mantenimiento preventivo y correctivo de Extrusa.',
+        area: 'Proyectos y Mejora Continua',
+        category: 'Proyectos y Mejora Continua',
+        timeStart: '14:30',
+        timeEnd: '15:00',
+        dias: '3',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar cumplimiento de mantenimientos programados', 'Priorizar equipos críticos'],
+      ),
+      (
+        nombre: 'Semanal Inocuidad',
+        descripcion: 'Comité semanal de Inocuidad y BRC de Planta Extrusa.',
+        area: 'Calidad e Inocuidad',
+        category: 'Calidad e Inocuidad',
+        timeStart: '14:30',
+        timeEnd: '15:30',
+        dias: '4',
+        tipo: 'registro',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar hallazgos de inocuidad y BRC', 'Definir acciones preventivas'],
+      ),
+      (
+        nombre: 'Confiabilidad de Equipos Críticos',
+        descripcion: 'Revisión semanal de confiabilidad, paros y disponibilidad de equipos críticos.',
+        area: 'Resultados y Productividad',
+        category: 'Resultados y Productividad',
+        timeStart: '14:30',
+        timeEnd: '15:00',
+        dias: '5',
+        tipo: 'ejecucion',
+        prioridad: 'Alta',
+        reqPlan: true,
+        pasos: ['Revisar fallas recurrentes de equipos críticos', 'Validar acciones de confiabilidad'],
+      ),
+      (
+        nombre: 'Revisión Agenda Próximo Día',
+        descripcion: 'Cierre diario de jornada y preparación de agenda operativa del día siguiente.',
+        area: 'Administración',
+        category: 'Administración',
+        timeStart: '15:45',
+        timeEnd: '16:00',
+        dias: '1,2,4,5',
+        tipo: 'ejecucion',
+        prioridad: 'Media',
+        reqPlan: false,
+        pasos: ['Verificar pendientes del día', 'Organizar prioridades del día siguiente'],
+      ),
+    ];
+
+    final existingNames = _activities
+        .where((a) => a.plantId == plantId || a.plantId == 'ALL')
+        .map((a) => a.nombre.trim().toLowerCase())
+        .toSet();
+
+    int created = 0;
+    int skipped = 0;
+
+    for (int i = 0; i < pack.length; i++) {
+      final item = pack[i];
+      onProgress?.call(i + 1, pack.length, item.nombre);
+      if (existingNames.contains(item.nombre.trim().toLowerCase())) {
+        skipped++;
+        continue;
+      }
+
+      final subtasks = [
+        for (int idx = 0; idx < item.pasos.length; idx++)
+          ActivitySubtaskModel(
+            activityId: 0,
+            orden: idx + 1,
+            nombre: item.pasos[idx],
+            esObligatoria: true,
+            requiereFoto: false,
+            requiereComentario: false,
+          ),
+      ];
+
+      await dispatchCorporateActivity(
+        nombre: item.nombre,
+        descripcion: item.descripcion,
+        area: item.area,
+        category: item.category,
+        timeStart: item.timeStart,
+        timeEnd: item.timeEnd,
+        fija: true,
+        dias: item.dias,
+        prioridad: item.prioridad,
+        subtasks: subtasks,
+        tipoActividad: item.tipo,
+        requierePlanAccion: item.reqPlan,
+        planAccionObligatorio: false,
+        targetPlantIds: [plantId],
+        targetUserIds: (targetUserId != null && targetUserId != 'ALL') ? [targetUserId] : null,
+        skipRefresh: true,
+        skipNotification: true,
+      );
+      created++;
+    }
+
+    if (created > 0) {
+      final plantName = _allPlants.where((p) => p.id == plantId).map((p) => p.nombre).firstOrNull ?? plantId;
+      final plantAdmins = _allUsers.where((u) => u.isPlantAdmin && u.plantId == plantId).toList();
+      if (targetUserId != null && targetUserId != 'ALL') {
+        await _pushNotification(
+          targetUserId: targetUserId,
+          targetPlantId: plantId,
+          title: 'Paquete Standard Work Asignado · $plantName',
+          body: 'El Super Admin cargó $created rutinas del Weekly Review para $plantName.',
+          type: 'corporate_assignment',
+        );
+      } else if (plantAdmins.isEmpty) {
+        await _pushNotification(
+          targetUserId: 'ALL',
+          targetPlantId: plantId,
+          title: 'Paquete Standard Work Asignado · $plantName',
+          body: 'El Super Admin cargó $created rutinas del Weekly Review para $plantName. Asígnalas a tu equipo en Corporativas.',
+          type: 'corporate_assignment',
+        );
+      } else {
+        for (final admin in plantAdmins) {
+          await _pushNotification(
+            targetUserId: admin.id,
+            targetPlantId: plantId,
+            title: 'Paquete Standard Work Asignado · $plantName',
+            body: 'El Super Admin cargó $created rutinas del Weekly Review para $plantName. Asígnalas a tu equipo en Corporativas.',
+            type: 'corporate_assignment',
+          );
+        }
+      }
+    }
+
     await refreshData();
+    return (created: created, skipped: skipped);
   }
 
   // --- ADMINISTRADOR DE PLANTA ---

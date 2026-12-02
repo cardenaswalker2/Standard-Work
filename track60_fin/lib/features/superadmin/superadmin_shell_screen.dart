@@ -3139,6 +3139,197 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
     );
   }
 
+  void _showLoadPackByCodeDialog(BuildContext context, StandardWorkProvider provider) {
+    final plants = provider.allPlants;
+    if (plants.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          backgroundColor: Color(0xFFDC2626),
+          content: Text('Primero crea al menos una planta/proceso en la pestaña Procesos.'),
+        ),
+      );
+      return;
+    }
+
+    String selectedPlantId = plants.first.id;
+    String selectedTargetUser = 'ALL';
+    final codeCtrl = TextEditingController();
+    bool isRunning = false;
+    int doneCount = 0;
+    int totalCount = 25;
+    String currentItem = '';
+    String? errorMsg;
+
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDlgState) {
+          final plantUsers = provider.allUsers.where((u) => u.plantId == selectedPlantId).toList();
+          final validUser = (['ALL', ...plantUsers.map((u) => u.id)].contains(selectedTargetUser))
+              ? selectedTargetUser
+              : 'ALL';
+
+          return AlertDialog(
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+            title: const Row(
+              children: [
+                Icon(Icons.qr_code_2_rounded, color: Color(0xFF7C3AED)),
+                SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    'Cargar Standard Work por Código',
+                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+                  ),
+                ),
+              ],
+            ),
+            content: SizedBox(
+              width: 420,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Ingresa el código del paquete para cargar automáticamente todas sus rutinas y horarios reales en la planta seleccionada.',
+                    style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                  ),
+                  const SizedBox(height: 14),
+                  DropdownButtonFormField<String>(
+                    initialValue: selectedPlantId,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Planta Destino *',
+                      prefixIcon: Icon(Icons.factory_rounded, size: 18),
+                    ),
+                    items: plants
+                        .map((p) => DropdownMenuItem(value: p.id, child: Text('${p.nombre} (${p.codigo})', overflow: TextOverflow.ellipsis)))
+                        .toList(),
+                    onChanged: isRunning
+                        ? null
+                        : (val) {
+                            if (val != null) {
+                              setDlgState(() {
+                                selectedPlantId = val;
+                                selectedTargetUser = 'ALL';
+                              });
+                            }
+                          },
+                  ),
+                  const SizedBox(height: 12),
+                  DropdownButtonFormField<String>(
+                    initialValue: validUser,
+                    isExpanded: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Destino en Planta',
+                      prefixIcon: Icon(Icons.person_pin_rounded, size: 18),
+                    ),
+                    items: [
+                      const DropdownMenuItem(
+                        value: 'ALL',
+                        child: Text('Admin de Planta (Bandeja Corporativas)', overflow: TextOverflow.ellipsis),
+                      ),
+                      ...plantUsers.map((u) => DropdownMenuItem(
+                            value: u.id,
+                            child: Text('${u.nombre} (${u.rol})', overflow: TextOverflow.ellipsis),
+                          )),
+                    ],
+                    onChanged: isRunning
+                        ? null
+                        : (val) => setDlgState(() => selectedTargetUser = val ?? 'ALL'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: codeCtrl,
+                    enabled: !isRunning,
+                    textCapitalization: TextCapitalization.characters,
+                    decoration: const InputDecoration(
+                      labelText: 'Código del Paquete *',
+                      hintText: 'Ej. YONNY o SW-YONNY',
+                      prefixIcon: Icon(Icons.key_rounded, size: 18),
+                    ),
+                  ),
+                  if (errorMsg != null) ...[
+                    const SizedBox(height: 10),
+                    Text(errorMsg!, style: const TextStyle(color: Color(0xFFDC2626), fontSize: 12, fontWeight: FontWeight.w600)),
+                  ],
+                  if (isRunning) ...[
+                    const SizedBox(height: 14),
+                    LinearProgressIndicator(
+                      value: totalCount > 0 ? doneCount / totalCount : null,
+                      backgroundColor: const Color(0xFFE2E8F0),
+                      color: const Color(0xFF002F6C),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Cargando $doneCount/$totalCount: $currentItem',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 11.5, color: Color(0xFF475569), fontWeight: FontWeight.w600),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: isRunning ? null : () => Navigator.pop(ctx),
+                child: const Text('Cancelar'),
+              ),
+              ElevatedButton.icon(
+                style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C), foregroundColor: Colors.white),
+                onPressed: isRunning
+                    ? null
+                    : () async {
+                        setDlgState(() {
+                          isRunning = true;
+                          errorMsg = null;
+                        });
+                        try {
+                          final res = await provider.loadStandardWorkPackByCode(
+                            code: codeCtrl.text,
+                            plantId: selectedPlantId,
+                            targetUserId: validUser == 'ALL' ? null : validUser,
+                            onProgress: (done, total, current) {
+                              if (ctx.mounted) {
+                                setDlgState(() {
+                                  doneCount = done;
+                                  totalCount = total;
+                                  currentItem = current;
+                                });
+                              }
+                            },
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                backgroundColor: const Color(0xFF16A34A),
+                                content: Text(
+                                  '¡Paquete cargado! ${res.created} actividad(es) creada(s)${res.skipped > 0 ? " · ${res.skipped} ya existían" : ""}.',
+                                ),
+                              ),
+                            );
+                          }
+                        } catch (e) {
+                          if (ctx.mounted) {
+                            setDlgState(() {
+                              isRunning = false;
+                              errorMsg = e.toString().replaceFirst('Invalid argument(s): ', '');
+                            });
+                          }
+                        }
+                      },
+                icon: const Icon(Icons.bolt_rounded, size: 17),
+                label: Text(isRunning ? 'Cargando...' : 'Cargar Actividades'),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<StandardWorkProvider>(context);
@@ -3202,9 +3393,17 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                             ],
                           ),
                         ),
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                        Wrap(
+                          spacing: 6,
+                          runSpacing: 6,
                           children: [
+                            ActionChip(
+                              avatar: const Icon(Icons.qr_code_2_rounded, size: 15, color: Color(0xFF7C3AED)),
+                              label: const Text('Código', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF7C3AED))),
+                              backgroundColor: Colors.white,
+                              side: const BorderSide(color: Color(0xFFDDD6FE)),
+                              onPressed: () => _showLoadPackByCodeDialog(context, provider),
+                            ),
                             ActionChip(
                               avatar: const Icon(Icons.category_rounded, size: 15, color: Color(0xFF007AFF)),
                               label: const Text('Áreas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF007AFF))),
@@ -3212,7 +3411,6 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                               side: const BorderSide(color: Color(0xFFBFDBFE)),
                               onPressed: () => _openCatalogsManagerSheet(context),
                             ),
-                            const SizedBox(width: 6),
                             ActionChip(
                               avatar: const Icon(Icons.auto_stories_rounded, size: 15, color: Color(0xFF002F6C)),
                               label: const Text('Plantillas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
