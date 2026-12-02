@@ -101,6 +101,21 @@ class _NotificationsSheetState extends State<NotificationsSheet> {
                         ],
                       ),
                     ),
+                    if ((provider.currentUser?.isSuperAdmin == true ||
+                            provider.currentUser?.isUltraAdmin == true) &&
+                        items.isNotEmpty)
+                      TextButton.icon(
+                        onPressed: () async {
+                          for (final n in List<NotificationModel>.from(items)) {
+                            await provider.deleteCloudNotification(n);
+                          }
+                        },
+                        icon: const Icon(Icons.delete_sweep_rounded, size: 16, color: Color(0xFFDC2626)),
+                        label: const Text(
+                          'Borrar todas',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFFDC2626)),
+                        ),
+                      ),
                     if (unreadCount > 0)
                       TextButton.icon(
                         onPressed: widget.onMarkAllAsRead,

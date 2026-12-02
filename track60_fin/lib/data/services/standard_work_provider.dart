@@ -1003,8 +1003,10 @@ class StandardWorkProvider with ChangeNotifier {
       if (cloudNotifsRes is List) {
         for (final item in cloudNotifsRes.whereType<Map>()) {
           final map = Map<String, dynamic>.from(item);
-          final targetUid = map['userId']?.toString() ?? '';
+          final targetUid = map['targetUserId']?.toString() ?? map['userId']?.toString() ?? '';
           final targetPid = map['plantId']?.toString() ?? '';
+          final titleStr = map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado';
+          final bodyStr = map['mensaje']?.toString() ?? map['message']?.toString() ?? '';
           if (targetUid.isNotEmpty && targetUid != 'ALL' && targetUid != _currentUser!.id) {
             continue;
           }
@@ -1015,12 +1017,15 @@ class StandardWorkProvider with ChangeNotifier {
               targetPid != _currentUser!.plantId) {
             continue;
           }
+          // Evitar que comunicados exclusivos de Admin de Planta aparezcan a Operadores/Supervisores
+          if ((_currentUser!.isOperator || _currentUser!.isSupervisor) &&
+              (bodyStr.contains('Corporativas') || titleStr.contains('Paquete Standard Work Asignado'))) {
+            continue;
+          }
           final rawType = (map['tipo']?.toString() ?? map['type']?.toString() ?? 'INFO').toLowerCase();
           final normType = rawType == 'alert'
               ? 'alert'
               : (rawType == 'assignment' ? 'assignment' : 'corporate_assignment');
-          final titleStr = map['titulo']?.toString() ?? map['title']?.toString() ?? 'Comunicado';
-          final bodyStr = map['mensaje']?.toString() ?? map['message']?.toString() ?? '';
           final remoteNId = map['id']?.toString() ?? '';
           final rawId = remoteNId.isNotEmpty ? remoteNId : '$titleStr::$bodyStr::${map['createdAt'] ?? ''}';
           final intNId = _stableIntId(rawId);

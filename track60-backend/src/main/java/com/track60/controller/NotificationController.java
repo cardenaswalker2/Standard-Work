@@ -43,6 +43,7 @@ public class NotificationController {
         }
         NotificationDocument doc = NotificationDocument.builder()
                 .targetUserId(target)
+                .plantId(req.getPlantId())
                 .titulo(req.getTitle().trim())
                 .mensaje(req.getMessage().trim())
                 .tipo(req.getType() != null && !req.getType().isBlank() ? req.getType() : "INFO")
