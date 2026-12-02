@@ -124,48 +124,12 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   }
 
   Future<void> _handleCompleteActivity(BuildContext context, ActivityInstance item) async {
-    final provider = Provider.of<StandardWorkProvider>(context, listen: false);
     if (item.tipoActividad == 'registro') {
       await MeetingRecordDialog.show(context: context, instance: item);
       return;
     }
 
-    final executed = await ActivityExecutionModal.show(context: context, instance: item);
-    if (executed == true || !context.mounted) return;
-
-    final error = await provider.completeActivityInstance(instanceId: item.id!);
-    if (!context.mounted) return;
-    if (error != null) {
-      showDialog(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-          title: const Row(
-            children: [
-              Icon(Icons.warning_amber_rounded, color: _kOpAmber),
-              SizedBox(width: 8),
-              Text('Requisito Obligatorio', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: Text(error, style: const TextStyle(fontSize: 13, color: _kOpText)),
-          actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
-            ElevatedButton.icon(
-              onPressed: () async {
-                Navigator.pop(ctx);
-                final ok = await ActionPlanDialog.show(context: context, instance: item, isMandatoryForActivity: true);
-                if (ok == true && context.mounted) {
-                  await provider.completeActivityInstance(instanceId: item.id!);
-                }
-              },
-              icon: const Icon(Icons.flag_rounded, size: 16, color: Colors.white),
-              label: const Text('Diligenciar Plan', style: TextStyle(color: Colors.white)),
-              style: ElevatedButton.styleFrom(backgroundColor: _kOpNavy),
-            ),
-          ],
-        ),
-      );
-    }
+    await ActivityExecutionModal.show(context: context, instance: item);
   }
 
   @override
