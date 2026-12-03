@@ -3574,26 +3574,20 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                   ),
                 ],
               ),
-              const SizedBox(height: 10),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(999),
-                      child: LinearProgressIndicator(
-                        value: pct,
-                        minHeight: 6,
-                        backgroundColor: const Color(0xFFF2F2F7),
-                        color: accentColor,
-                      ),
-                    ),
+              const SizedBox(height: 6),
+              Align(
+                alignment: Alignment.centerRight,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: accentColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(6),
                   ),
-                  const SizedBox(width: 10),
-                  Text(
+                  child: Text(
                     '$doneCount/${group.length} completadas',
-                    style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accentColor),
+                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor),
                   ),
-                ],
+                ),
               ),
             ],
           ),

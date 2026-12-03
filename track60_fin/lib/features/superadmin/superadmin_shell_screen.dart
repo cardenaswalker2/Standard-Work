@@ -3373,24 +3373,31 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const Text(
-                                'Actividades Corporativas',
-                                style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F), letterSpacing: -0.3),
+                        Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  const Text(
+                                    'Actividades Corporativas',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F), letterSpacing: -0.3),
+                                  ),
+                                  Text(
+                                    '${groups.length} rutinas únicas · ${filtered.length} asignaciones',
+                                    style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+                                  ),
+                                ],
                               ),
-                              Text(
-                                '${groups.length} rutinas únicas · ${filtered.length} asignaciones',
-                                style: const TextStyle(fontSize: 12, color: Color(0xFF64748B)),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
+                        const SizedBox(height: 8),
                         Wrap(
                           spacing: 6,
                           runSpacing: 6,
@@ -3399,6 +3406,7 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                               avatar: const Icon(Icons.qr_code_2_rounded, size: 15, color: Color(0xFF7C3AED)),
                               label: const Text('Código', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF7C3AED))),
                               backgroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
                               side: const BorderSide(color: Color(0xFFDDD6FE)),
                               onPressed: () => _showLoadPackByCodeDialog(context, provider),
                             ),
@@ -3406,6 +3414,7 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                               avatar: const Icon(Icons.category_rounded, size: 15, color: Color(0xFF007AFF)),
                               label: const Text('Áreas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF007AFF))),
                               backgroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
                               side: const BorderSide(color: Color(0xFFBFDBFE)),
                               onPressed: () => _openCatalogsManagerSheet(context),
                             ),
@@ -3413,6 +3422,7 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                               avatar: const Icon(Icons.auto_stories_rounded, size: 15, color: Color(0xFF002F6C)),
                               label: const Text('Plantillas', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
                               backgroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
                               side: const BorderSide(color: Color(0xFFCBD5E1)),
                               onPressed: () {
                                 TemplatesModal.show(
@@ -3833,26 +3843,20 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
               ),
             ],
           ),
-          const SizedBox(height: 10),
-          Row(
-            children: [
-              Expanded(
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: LinearProgressIndicator(
-                    value: pct,
-                    minHeight: 6,
-                    backgroundColor: const Color(0xFFF2F2F7),
-                    color: accentColor,
-                  ),
-                ),
+          const SizedBox(height: 6),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+              decoration: BoxDecoration(
+                color: accentColor.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(6),
               ),
-              const SizedBox(width: 10),
-              Text(
+              child: Text(
                 '$doneCount/${group.length} completadas',
-                style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: accentColor),
+                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor),
               ),
-            ],
+            ),
           ),
         ],
       ),
