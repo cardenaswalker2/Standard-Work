@@ -42,13 +42,22 @@ public class ActionPlanController {
     public ApiResponse<ActionPlanDocument> updateStatus(
             @PathVariable String id,
             @RequestParam String estado,
-            @RequestParam(required = false) String observaciones) {
+            @RequestParam(required = false) String observaciones,
+            @RequestParam(required = false) Double porcentajeAvance,
+            @RequestParam(required = false) String evidencia) {
         ActionPlanDocument plan = planRepository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Plan de acción no encontrado"));
         scope.requirePlantAccess(plan.getPlantId());
         plan.setEstado(estado);
         if (observaciones != null) {
             plan.setObservaciones(observaciones);
+            plan.setComentarios(observaciones);
+        }
+        if (porcentajeAvance != null) {
+            plan.setPorcentajeAvance(porcentajeAvance);
+        }
+        if (evidencia != null) {
+            plan.setEvidencia(evidencia);
         }
         return ApiResponse.ok(planRepository.save(plan), "Estado del plan actualizado");
     }

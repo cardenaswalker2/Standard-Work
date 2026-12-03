@@ -24,6 +24,19 @@ public class ActionPlanDocument {
 
     private String plantId;
     private String activityInstanceId;
+    private String activityId;
+    private String activityNombre;
+    private String plan;
+    private String responsable;
+    private String area;
+    private String fechaCompromiso;
+    private double porcentajeAvance;
+    private String comentarios;
+    private String evidencia;
+    private String creadoPor;
+    private String descripcionSituacion;
+    private boolean requiereRevision;
+
     private String nombre;
     private String descripcion;
     private String causaRaiz;

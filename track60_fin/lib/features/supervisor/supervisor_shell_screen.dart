@@ -1858,6 +1858,22 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                         ],
                       ),
                       const SizedBox(height: 5),
+                      if (p.activityNombre != null && p.activityNombre!.trim().isNotEmpty) ...[
+                        Container(
+                          margin: const EdgeInsets.only(bottom: 5),
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFEFF6FF),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            '📌 Actividad: ${p.activityNombre} · Por: ${p.creadoPor}',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C)),
+                          ),
+                        ),
+                      ],
                       Text('Responsable: $respText · Fecha Planeada: $dateText',
                           style: const TextStyle(fontSize: 11.5, color: _kSupMuted)),
                       if ((p.comentarios ?? '').trim().isNotEmpty) ...[

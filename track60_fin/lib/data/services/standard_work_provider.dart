@@ -2709,8 +2709,10 @@ class StandardWorkProvider with ChangeNotifier {
         final rId = _remotePlanIds[planId];
         if (rId != null && await _hasCloudToken()) {
           final obs = comentarios ?? updated.comentarios ?? '';
+          final pct = updated.porcentajeAvance;
+          final ev = updated.evidencia ?? '';
           await ApiClient.instance.patch(
-            '/action-plans/$rId/status?estado=${Uri.encodeComponent(nuevoEstado)}&observaciones=${Uri.encodeComponent(obs)}',
+            '/action-plans/$rId/status?estado=${Uri.encodeComponent(nuevoEstado)}&observaciones=${Uri.encodeComponent(obs)}&porcentajeAvance=$pct&evidencia=${Uri.encodeComponent(ev)}',
           );
         }
       } catch (e) {
