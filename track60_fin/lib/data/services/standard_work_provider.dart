@@ -2657,6 +2657,8 @@ class StandardWorkProvider with ChangeNotifier {
           'comentarios': newPlan.comentarios,
           'evidencia': newPlan.evidencia,
           'creadoPor': newPlan.creadoPor,
+          'activityId': activityId != null ? (_remoteActivityIds[activityId] ?? '$activityId') : null,
+          'activityInstanceId': activityInstanceId != null ? (_remoteInstanceIds[activityInstanceId] ?? '$activityInstanceId') : null,
           'activityNombre': newPlan.activityNombre,
           'descripcionSituacion': newPlan.descripcionSituacion,
           'requiereRevision': newPlan.requiereRevision,

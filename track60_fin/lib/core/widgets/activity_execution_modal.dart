@@ -55,12 +55,18 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
     try {
       final picker = ImagePicker();
       final XFile? file = await picker.pickImage(source: source, imageQuality: 85);
-      if (file != null) {
+      if (file != null && mounted) {
         setState(() => _photoPath = file.path);
       }
     } catch (e) {
-      // Fallback para entornos web o pruebas sin cámara física
-      setState(() => _photoPath = 'assets/images/fotos_track60/1F.jpg');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Color(0xFF475569),
+            content: Text('Las fotos en la nube aún no están habilitadas en el plan gratuito.'),
+          ),
+        );
+      }
     }
   }
 
@@ -217,18 +223,19 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
   @override
   Widget build(BuildContext context) {
     final provider = Provider.of<StandardWorkProvider>(context);
-    final inst = widget.instance;
+    final inst = provider.instances.where((i) => i.id == widget.instance.id).firstOrNull ?? widget.instance;
 
-    // Validación de plan de acción
+    // Validación de plan de acción (siempre busca si hay plan asociado)
     ProPlanModel? relatedPlan;
-    if (inst.requierePlanAccion || inst.planAccionObligatorio) {
-      try {
-        relatedPlan = provider.proPlans.firstWhere(
-          (p) => p.activityInstanceId == inst.id || (p.activityId != null && p.activityId == inst.activityId),
-        );
-      } catch (_) {
-        relatedPlan = null;
-      }
+    try {
+      relatedPlan = provider.proPlans.firstWhere(
+        (p) =>
+            p.activityInstanceId == inst.id ||
+            (p.activityId != null && p.activityId == inst.activityId) ||
+            (p.activityNombre != null && p.activityNombre == inst.nombre && p.plantId == inst.plantId),
+      );
+    } catch (_) {
+      relatedPlan = null;
     }
 
     final bool isPlanFulfilled = relatedPlan != null && (relatedPlan.estado == 'Cumplido' || relatedPlan.porcentajeAvance >= 1.0);
@@ -364,6 +371,27 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                   const SizedBox(height: 16),
 
                   // 2. EVIDENCIA FOTOGRÁFICA
+                  Container(
+                    margin: const EdgeInsets.only(bottom: 8),
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFCBD5E1)),
+                    ),
+                    child: const Row(
+                      children: [
+                        Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF475569)),
+                        SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            'Las fotos en la nube aún no están habilitadas (Plan Free); puedes dejar tu comentario como respaldo.',
+                            style: TextStyle(fontSize: 11, color: Color(0xFF475569), fontWeight: FontWeight.w600),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
