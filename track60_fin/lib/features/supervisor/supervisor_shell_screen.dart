@@ -1331,6 +1331,20 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                             ),
                           ),
                           const SizedBox(width: 8),
+                          if (inst.subtasksTotal > 0) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: st.accent.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text(
+                                '${inst.subtasksReported}/${inst.subtasksTotal} pasos',
+                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: st.accent),
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                          ],
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
@@ -1353,26 +1367,6 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
             if (inst.descripcion.isNotEmpty) ...[
               const SizedBox(height: 6),
               Text(inst.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kSupText)),
-            ],
-            if (inst.subtasksTotal > 0) ...[
-              const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(4),
-                      child: LinearProgressIndicator(
-                        value: inst.subtasksReported / inst.subtasksTotal,
-                        minHeight: 5,
-                        backgroundColor: Colors.white,
-                        valueColor: AlwaysStoppedAnimation<Color>(st.accent),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('${inst.subtasksReported}/${inst.subtasksTotal} pasos', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: st.accent)),
-                ],
-              ),
             ],
           ],
         ),

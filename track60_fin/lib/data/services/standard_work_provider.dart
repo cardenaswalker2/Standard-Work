@@ -123,6 +123,8 @@ class StandardWorkProvider with ChangeNotifier {
   final Map<int, String> _remoteInstanceIds = {};
   final Map<int, String> _remoteTemplateIds = {};
   final Map<int, String> _remotePlanIds = {};
+  final Map<int, String> _remoteSubtaskIds = {};
+  final Map<int, String> _remoteSubtaskExecutionIds = {};
   final Map<int, List<ActivitySubtaskModel>> _cloudSubtasksByActivity = {};
   bool _cloudInstancesSyncOk = true;
 
@@ -725,8 +727,9 @@ class StandardWorkProvider with ChangeNotifier {
                 : Future.value(null),
             _safeCloudGet('/notifications'),
             _safeCloudGet('/announcements'),
+            _safeCloudGet('/meeting-records${plantIdFilter != null ? "?plantId=$plantIdFilter" : ""}'),
           ])
-        : Future.value(List<dynamic>.filled(10, null));
+        : Future.value(List<dynamic>.filled(11, null));
 
     final results = await Future.wait<dynamic>([
       localUsersFuture,
@@ -758,6 +761,35 @@ class StandardWorkProvider with ChangeNotifier {
     final cloudInsts = cloudResList[7];
     final cloudNotifsRes = cloudResList[8];
     final cloudAnnouncements = cloudResList.length > 9 ? cloudResList[9] : null;
+    final cloudMeetings = cloudResList.length > 10 ? cloudResList[10] : null;
+
+    if (cloudMeetings is List) {
+      _meetingRecords = cloudMeetings.whereType<Map>().map((item) {
+        final m = Map<String, dynamic>.from(item);
+        final rInstId = m['instanceId']?.toString() ?? '';
+        final rActId = m['activityId']?.toString() ?? '';
+        return MeetingRecordModel(
+          id: _stableIntId(m['id']?.toString() ?? rInstId),
+          instanceId: int.tryParse(rInstId) ?? _stableIntId(rInstId),
+          activityId: int.tryParse(rActId) ?? _stableIntId(rActId),
+          plantId: m['plantId']?.toString() ?? '',
+          usuarioId: m['usuarioId']?.toString() ?? '',
+          usuarioNombre: m['usuarioNombre']?.toString() ?? '',
+          titulo: m['titulo']?.toString() ?? '',
+          fecha: m['fecha']?.toString() ?? '',
+          descripcion: m['descripcion']?.toString() ?? '',
+          participantes: m['participantes']?.toString() ?? '',
+          observaciones: m['observaciones']?.toString() ?? '',
+          compromisos: m['compromisos']?.toString() ?? '',
+          responsablesCompromisos: m['responsablesCompromisos']?.toString() ?? '',
+          fechaCumplimientoCompromisos: m['fechaCumplimientoCompromisos']?.toString() ?? '',
+          fotoOAdjuntoPath: m['fotoOAdjuntoPath']?.toString(),
+          fechaRegistro: m['fechaRegistro'] != null
+              ? DateTime.tryParse(m['fechaRegistro'].toString())?.toLocal() ?? DateTime.now()
+              : DateTime.now(),
+        );
+      }).toList();
+    }
 
     if (cloudAnnouncements is List) {
       _dailyAnnouncements = cloudAnnouncements
@@ -866,12 +898,16 @@ class StandardWorkProvider with ChangeNotifier {
 
     if (cloudSubs is List) {
       _cloudSubtasksByActivity.clear();
+      _remoteSubtaskIds.clear();
       for (final item in cloudSubs.whereType<Map>()) {
         final m = Map<String, dynamic>.from(item);
         final actRemoteId = m['activityId']?.toString() ?? '';
         final actIntId = _stableIntId(actRemoteId);
+        final rSubId = m['id']?.toString() ?? '';
+        final intSubId = _stableIntId(rSubId.isNotEmpty ? rSubId : '${actIntId}_${m['orden'] ?? 0}');
+        if (rSubId.isNotEmpty) _remoteSubtaskIds[intSubId] = rSubId;
         final sub = ActivitySubtaskModel(
-          id: _stableIntId(m['id']?.toString() ?? '${actIntId}_${m['orden'] ?? 0}'),
+          id: intSubId,
           activityId: actIntId,
           orden: (m['orden'] as num?)?.toInt() ?? 1,
           nombre: m['nombre']?.toString() ?? '',
@@ -2308,6 +2344,22 @@ class StandardWorkProvider with ChangeNotifier {
       await _db.updateInstanceStatus(instanceId, true, state: 'Reportada');
     }
 
+    if (await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.post('/subtask-executions', {
+          'subtaskId': _remoteSubtaskIds[subtaskId] ?? '$subtaskId',
+          'instanceId': _remoteInstanceIds[instanceId] ?? '$instanceId',
+          'activityId': _remoteActivityIds[instance.activityId] ?? '${instance.activityId}',
+          'plantId': instance.plantId,
+          'fotoPath': photoPath,
+          'comentario': comment,
+          'valorMedido': measuredValue,
+        });
+      } catch (e) {
+        debugPrint('Error reportando subtarea cloud: $e');
+      }
+    }
+
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,
       action: 'REPORTE_SUBTAREA',
@@ -2485,12 +2537,28 @@ class StandardWorkProvider with ChangeNotifier {
     await _db.updateInstanceStatus(instanceId, true, state: 'Reportada', obs: obsSummary);
     try {
       final rId = _remoteInstanceIds[instanceId];
-      if (rId != null && await _hasCloudToken()) {
-        final query = '?observaciones=${Uri.encodeComponent(obsSummary)}';
-        await ApiClient.instance.patch('/activities/instances/$rId/complete$query');
+      if (await _hasCloudToken()) {
+        await ApiClient.instance.post('/meeting-records', {
+          'instanceId': rId ?? '$instanceId',
+          'activityId': _remoteActivityIds[instance.activityId] ?? '${instance.activityId}',
+          'plantId': instance.plantId,
+          'titulo': titulo,
+          'fecha': fecha,
+          'descripcion': descripcion,
+          'participantes': participantes,
+          'observaciones': observaciones,
+          'compromisos': compromisos,
+          'responsablesCompromisos': responsablesCompromisos,
+          'fechaCumplimientoCompromisos': fechaCumplimientoCompromisos,
+          'fotoOAdjuntoPath': fotoOAdjuntoPath,
+        });
+        if (rId != null) {
+          final query = '?observaciones=${Uri.encodeComponent(obsSummary)}';
+          await ApiClient.instance.patch('/activities/instances/$rId/complete$query');
+        }
       }
     } catch (e) {
-      debugPrint('Error completando instancia registro cloud: $e');
+      debugPrint('Error guardando registro de reunión cloud: $e');
     }
 
     await _db.logAudit(AuditLogModel(
@@ -2507,6 +2575,37 @@ class StandardWorkProvider with ChangeNotifier {
 
   /// Consulta el registro informativo de una instancia
   Future<MeetingRecordModel?> getMeetingRecordForInstance(int instanceId) async {
+    final cached = _meetingRecords.where((m) => m.instanceId == instanceId);
+    if (cached.isNotEmpty) return cached.first;
+    if (await _hasCloudToken()) {
+      try {
+        final rInstId = _remoteInstanceIds[instanceId] ?? '$instanceId';
+        final res = await _safeCloudGet('/meeting-records?instanceId=$rInstId');
+        if (res is List && res.isNotEmpty && res.first is Map) {
+          final m = Map<String, dynamic>.from(res.first as Map);
+          return MeetingRecordModel(
+            id: _stableIntId(m['id']?.toString() ?? rInstId),
+            instanceId: instanceId,
+            activityId: int.tryParse(m['activityId']?.toString() ?? '') ?? _stableIntId(m['activityId']?.toString() ?? ''),
+            plantId: m['plantId']?.toString() ?? '',
+            usuarioId: m['usuarioId']?.toString() ?? '',
+            usuarioNombre: m['usuarioNombre']?.toString() ?? '',
+            titulo: m['titulo']?.toString() ?? '',
+            fecha: m['fecha']?.toString() ?? '',
+            descripcion: m['descripcion']?.toString() ?? '',
+            participantes: m['participantes']?.toString() ?? '',
+            observaciones: m['observaciones']?.toString() ?? '',
+            compromisos: m['compromisos']?.toString() ?? '',
+            responsablesCompromisos: m['responsablesCompromisos']?.toString() ?? '',
+            fechaCumplimientoCompromisos: m['fechaCumplimientoCompromisos']?.toString() ?? '',
+            fotoOAdjuntoPath: m['fotoOAdjuntoPath']?.toString(),
+            fechaRegistro: m['fechaRegistro'] != null
+                ? DateTime.tryParse(m['fechaRegistro'].toString())?.toLocal() ?? DateTime.now()
+                : DateTime.now(),
+          );
+        }
+      } catch (_) {}
+    }
     return await _db.getMeetingRecordForInstance(instanceId);
   }
 
@@ -2626,6 +2725,44 @@ class StandardWorkProvider with ChangeNotifier {
     if (_currentUser == null || (!_currentUser!.isSupervisor && !_currentUser!.isPlantAdmin && !_currentUser!.isSuperAdmin)) {
       return [];
     }
+    if (await _hasCloudToken()) {
+      try {
+        final query = _currentUser!.isSuperAdmin ? '' : '?plantId=${_currentUser!.plantId}';
+        final res = await _safeCloudGet('/subtask-executions$query');
+        if (res is List) {
+          _remoteSubtaskExecutionIds.clear();
+          final list = <SubtaskExecutionModel>[];
+          for (final item in res.whereType<Map>()) {
+            final m = Map<String, dynamic>.from(item);
+            final rId = m['id']?.toString() ?? '';
+            final intId = _stableIntId(rId);
+            if (rId.isNotEmpty) _remoteSubtaskExecutionIds[intId] = rId;
+            final rSubId = m['subtaskId']?.toString() ?? '';
+            final rInstId = m['instanceId']?.toString() ?? '';
+            final reportada = m['reportada'] == true;
+            final aprobada = m['aprobada'] == true;
+            final rechazada = m['rechazada'] == true;
+            if (!reportada || aprobada || rechazada) continue;
+            list.add(SubtaskExecutionModel(
+              id: intId,
+              subtaskId: int.tryParse(rSubId) ?? _stableIntId(rSubId),
+              instanceId: int.tryParse(rInstId) ?? _stableIntId(rInstId),
+              userId: m['userId']?.toString() ?? '',
+              reportada: reportada,
+              aprobada: aprobada,
+              fotoPath: m['fotoPath']?.toString(),
+              comentario: m['comentario']?.toString(),
+              valorMedido: (m['valorMedido'] as num?)?.toDouble(),
+              fechaReporte: m['fechaReporte'] != null ? DateTime.tryParse(m['fechaReporte'].toString())?.toLocal() : null,
+              motivoRechazo: m['motivoRechazo']?.toString(),
+            ));
+          }
+          return list;
+        }
+      } catch (e) {
+        debugPrint('Error cargando revisiones cloud: $e');
+      }
+    }
     return await _db.getPendingReviewsForPlant(_currentUser!.plantId);
   }
 
@@ -2642,12 +2779,23 @@ class StandardWorkProvider with ChangeNotifier {
       revisorId: _currentUser!.id,
     );
 
+    final rExecId = _remoteSubtaskExecutionIds[executionId];
+    if (rExecId != null && await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.patch(
+          '/subtask-executions/$rExecId/review',
+          body: {'aprobada': true},
+        );
+      } catch (e) {
+        debugPrint('Error aprobando subtarea cloud: $e');
+      }
+    }
+
     // Actualizar conteo en la instancia
     final executions = await _db.getSubtaskExecutionsForInstance(instanceId);
     final approvedCount = executions.where((e) => e.aprobada).length;
-    final instance = _instances.firstWhere((i) => i.id == instanceId);
-
-    if (approvedCount >= instance.subtasksTotal && instance.subtasksTotal > 0) {
+    final idx = _instances.indexWhere((i) => i.id == instanceId);
+    if (idx != -1 && approvedCount >= _instances[idx].subtasksTotal && _instances[idx].subtasksTotal > 0) {
       await _db.updateInstanceStatus(instanceId, true, state: 'Validada');
     }
 
@@ -2676,6 +2824,18 @@ class StandardWorkProvider with ChangeNotifier {
       revisorId: _currentUser!.id,
       motivoRechazo: motivoRechazo,
     );
+
+    final rExecId = _remoteSubtaskExecutionIds[executionId];
+    if (rExecId != null && await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.patch(
+          '/subtask-executions/$rExecId/review',
+          body: {'aprobada': false, 'motivoRechazo': motivoRechazo},
+        );
+      } catch (e) {
+        debugPrint('Error rechazando subtarea cloud: $e');
+      }
+    }
 
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,

@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -15,37 +14,42 @@ import java.time.Instant;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "evidencias")
-@CompoundIndex(name = "idx_evid_plant_estado", def = "{'plantId': 1, 'estadoValidacion': 1}")
+@Document(collection = "subtask_executions")
+@CompoundIndex(name = "idx_subexec_inst_sub", def = "{'instanceId': 1, 'subtaskId': 1}")
 public class SubtaskExecutionDocument {
     @Id
     private String id;
 
-    private String instanceId;
     private String subtaskId;
+    private String instanceId;
+    private String activityId;
     private String plantId;
     private String userId;
-    private String nombreSubtarea;
-    private boolean completada;
-    private String comentarioOperador;
-
-    /**
-     * URL segura en almacenamiento externo (Cloudinary / Cloudflare R2), nunca Base64
-     */
-    private String fotoUrl;
-    private String fotoPublicId;
-
-    private Double valorMedido;
 
     @Builder.Default
-    private String estadoValidacion = "Pendiente"; // Pendiente, Reportada, Aprobada, Rechazada
+    private boolean reportada = true;
 
+    @Builder.Default
+    private boolean completada = true;
+
+    @Builder.Default
+    private String estadoValidacion = "Reportada";
+
+    @Builder.Default
+    private boolean aprobada = false;
+
+    @Builder.Default
+    private boolean rechazada = false;
+
+    private String motivoRechazo;
+    private String revisorId;
     private String supervisorId;
     private String comentarioSupervisor;
+    private String fotoPath;
+    private String comentario;
+    private Double valorMedido;
+
     private Instant fechaReporte;
+    private Instant fechaRevision;
     private Instant fechaValidacion;
-
-    @CreatedDate
-    private Instant createdAt;
 }
-

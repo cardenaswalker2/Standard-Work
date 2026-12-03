@@ -4,7 +4,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
@@ -15,23 +14,27 @@ import java.time.Instant;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-@Document(collection = "registros_informativos")
+@Document(collection = "meeting_records")
 public class MeetingRecordDocument {
     @Id
     private String id;
 
     @Indexed
     private String instanceId;
-
+    private String activityId;
     private String plantId;
-    private String userId;
+    private String usuarioId;
+    private String usuarioNombre;
+
     private String titulo;
-    private String asistentes;
-    private String acuerdos;
-    private String compromisos;
+    private String fecha;
+    private String descripcion;
+    private String participantes;
     private String observaciones;
+    private String compromisos;
+    private String responsablesCompromisos;
+    private String fechaCumplimientoCompromisos;
+    private String fotoOAdjuntoPath;
 
-    @CreatedDate
-    private Instant createdAt;
+    private Instant fechaRegistro;
 }
-
