@@ -479,26 +479,26 @@ class _HelpGuideModalState extends State<HelpGuideModal> {
     return [
       _buildWelcomeCard(
         greeting: '¡Hola, $firstName!',
-        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Operación: tu jornada del día, tus tareas asignadas y herramientas rápidas para reportar tu trabajo.',
+        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Operación: tu jornada diaria, anuncios fijados y acceso rápido para reportar tus actividades.',
         accent: _blue,
       ),
       const _GuideCard(
         icon: Icons.wb_sunny_rounded,
         color: _blue,
-        title: 'Mi Jornada y Semáforo de Avance',
-        desc: 'Cambia entre Lunes y Viernes arriba para ver tu anillo de progreso y cuántas actividades llevas cumplidas hoy.',
+        title: 'Mi Jornada, Filtros y Barra de Progreso',
+        desc: 'Usa el desplegable "Estado", la lupa de búsqueda y los días (Todos, Lun a Sáb) para ubicar tus tareas. La barra superior muestra tu avance real.',
       ),
       const _GuideCard(
         icon: Icons.checklist_rounded,
         color: _green,
-        title: 'Subtareas, Fotos 5S y Mediciones',
-        desc: 'Toca cualquier tarjeta roja para abrir las subtareas, tomar la foto en vivo o registrar la medición antes de finalizar.',
+        title: 'Ejecutar, Subtareas y Evidencias',
+        desc: 'Toca cualquier tarjeta para abrir sus acciones: completa la actividad, registra subtareas, adjunta fotos o crea un Plan de Acción.',
       ),
       const _GuideCard(
-        icon: Icons.timer_outlined,
+        icon: Icons.undo_rounded,
         color: _orange,
-        title: 'Temporizador, OPL y Reprogramación',
-        desc: 'Usa el cronómetro y las lecciones OPL en la barra superior. Solo las actividades flexibles permiten solicitar reprogramación.',
+        title: 'Anuncios Fijos y Reabrir Actividades',
+        desc: 'Los anuncios de planta o corporativos aparecen fijados arriba. Si marcaste una actividad por error, tócala de nuevo para devolverla a Pendiente.',
       ),
     ];
   }
@@ -508,27 +508,27 @@ class _HelpGuideModalState extends State<HelpGuideModal> {
     return [
       _buildWelcomeCard(
         greeting: '¡Hola, $firstName!',
-        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Supervisor: resumen de tu equipo en planta, revisión de evidencias y tu pestaña propia "Mis Actividades".',
+        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Supervisor: tus actividades asignadas, resumen de tu equipo y revisión de evidencias.',
         accent: const Color(0xFF0284C7),
         enterUser: _unlockedUser,
       ),
       const _GuideCard(
         icon: Icons.task_alt_rounded,
         color: _blue,
-        title: 'Mis Actividades (Pestaña Propia)',
-        desc: 'Ejecuta y marca cumplidas las rutinas que el Administrador de Planta te asignó directamente (borde rojo pendiente, verde cumplida).',
+        title: 'Mis Actividades',
+        desc: 'Filtra por Estado, busca con la lupa y cambia entre días. Toca cualquier actividad para ejecutarla, ver subtareas o devolverla a Pendiente.',
       ),
       const _GuideCard(
         icon: Icons.verified_user_rounded,
         color: _green,
-        title: 'Auditoría de Piso y Banco Fotos 5S',
-        desc: 'Aprueba o rechaza con observación técnica las evidencias de tu equipo en "Seguimiento" y carga fotos modelo 5S desde la cabecera.',
+        title: 'Equipo, Seguimiento y Fotos 5S',
+        desc: 'Monitorea el avance de tus colaboradores, revisa evidencias en "Seguimiento" y consulta el estándar visual de planta.',
       ),
       const _GuideCard(
-        icon: Icons.checklist_rtl_rounded,
+        icon: Icons.analytics_rounded,
         color: _purple,
-        title: 'Ronda Gemba 5S y Reporte Excel',
-        desc: 'Realiza inspecciones 5S por línea y descarga el reporte consolidado desde los íconos superiores.',
+        title: 'Indicadores y Planes de Acción',
+        desc: 'Consulta los KPIs de cumplimiento y gestiona planes de acción (PROPLANES) desde la barra inferior.',
       ),
     ];
   }
@@ -538,27 +538,27 @@ class _HelpGuideModalState extends State<HelpGuideModal> {
     return [
       _buildWelcomeCard(
         greeting: '¡Hola, $firstName!',
-        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Gestión: control de personal, asignación de rutinas, seguimiento en tiempo real y analítica de cumplimiento.',
+        subtitle: 'Esto es lo que te vas a encontrar en tu panel de Gestión: asignación de rutinas, anuncios fijos, seguimiento de planta e indicadores.',
         accent: _navy,
         enterUser: _unlockedUser,
       ),
       const _GuideCard(
-        icon: Icons.manage_accounts_rounded,
+        icon: Icons.campaign_rounded,
         color: _blue,
-        title: 'Gestión de Usuarios, Cédulas y PINs',
-        desc: 'Crea cuentas, edita datos o restablece PINs directamente en la nube y asigna rutinas tanto a Operadores como a Supervisores.',
+        title: 'Actividades y Anuncios Fijos',
+        desc: 'Desde el botón "+" crea actividades para tu equipo o publica anuncios fijos (Visitas, Auditorías, Paradas) visibles en el Día a Día; también puedes editarlos o eliminarlos.',
       ),
       const _GuideCard(
-        icon: Icons.apartment_rounded,
+        icon: Icons.manage_accounts_rounded,
         color: _navy,
-        title: 'Despacho de Rutinas, Reuniones y Modo En Vivo',
-        desc: 'Programa actividades fijas con reunión a hora específica, inspecciona cada sede en tiempo real y monitorea el cumplimiento por planta.',
+        title: 'Equipo, Cédulas y PINs',
+        desc: 'Administra usuarios, actualiza cédulas o restablece PINs directamente en la nube para Operadores y Supervisores.',
       ),
       const _GuideCard(
         icon: Icons.table_chart_rounded,
         color: _orange,
-        title: 'PROPLANES y Solicitudes (>10 Tareas)',
-        desc: 'Da seguimiento a planes de acción obligatorios y solicita o aprueba ampliación de cupo diario en planta.',
+        title: 'Indicadores, Planes y Capacidad',
+        desc: 'Revisa los KPIs consolidados, da seguimiento a PROPLANES y gestiona solicitudes de ampliación de cupo diario.',
       ),
     ];
   }
@@ -580,11 +580,11 @@ class _HelpGuideModalState extends State<HelpGuideModal> {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _LegendBadge(label: 'Borde Rojo · Sin Completar', color: _red, filled: true),
-              _LegendBadge(label: 'Borde Verde · Cumplida', color: _green, filled: true),
-              _LegendBadge(label: 'Estándar Fijo (Inmutable)', color: Color(0xFF475569)),
-              _LegendBadge(label: 'Reunión Programada', color: _blue),
-              _LegendBadge(label: 'Plan de Acción Obligatorio', color: _orange),
+              _LegendBadge(label: 'Borde Rojo · Pendiente', color: _red, filled: true),
+              _LegendBadge(label: 'Borde Verde · Reportada / Cumplida', color: _green, filled: true),
+              _LegendBadge(label: 'Fija / Reprogramable', color: Color(0xFF475569)),
+              _LegendBadge(label: 'Anuncio Fijo', color: _blue),
+              _LegendBadge(label: 'Plan de Acción', color: _orange),
             ],
           ),
         ],

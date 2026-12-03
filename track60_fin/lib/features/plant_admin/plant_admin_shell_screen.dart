@@ -238,22 +238,15 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
                       padding: const EdgeInsets.fromLTRB(16, 10, 12, 10),
                       child: Row(
                         children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                            decoration: BoxDecoration(
-                              color: _darnelNavy,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Icon(Icons.factory_rounded, color: Colors.white, size: 12),
-                                const SizedBox(width: 5),
-                                Text(
-                                  plant?.codigo.isNotEmpty == true ? plant!.codigo : 'PLANTA',
-                                  style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
-                                ),
-                              ],
+                          Tooltip(
+                            message: plant?.nombre ?? 'Admin de Planta',
+                            child: Container(
+                              padding: const EdgeInsets.all(8),
+                              decoration: BoxDecoration(
+                                color: _darnelNavy,
+                                borderRadius: BorderRadius.circular(11),
+                              ),
+                              child: const Icon(Icons.factory_rounded, color: Colors.white, size: 17),
                             ),
                           ),
                           const SizedBox(width: 10),

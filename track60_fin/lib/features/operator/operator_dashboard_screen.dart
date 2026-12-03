@@ -317,16 +317,12 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       ),
       child: Row(
         children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-            decoration: BoxDecoration(color: _kOpNavy, borderRadius: BorderRadius.circular(20)),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(Icons.engineering_rounded, color: Colors.white, size: 13),
-                SizedBox(width: 5),
-                Text('OPERADOR', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
-              ],
+          Tooltip(
+            message: 'Operador',
+            child: Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(color: _kOpNavy, borderRadius: BorderRadius.circular(11)),
+              child: const Icon(Icons.engineering_rounded, color: Colors.white, size: 17),
             ),
           ),
           const SizedBox(width: 10),
