@@ -53,6 +53,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   // Filtros Mis Actividades
   int _myDayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1; // Día actual por defecto
   String _mySearch = '';
+  bool _showMySearch = false;
   bool _myScheduleMode = false;
 
   // Filtros Mi Equipo
@@ -824,41 +825,71 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       ..sort((a, b) => a.timeStart.compareTo(b.timeStart));
 
     final doneCount = allMy.where((i) => i.done).length;
-    final pendingCount = allMy.length - doneCount;
-    final planCount = allMy.where((i) => i.requierePlanAccion).length;
+    final supPct = allMy.isEmpty ? 0.0 : (doneCount / allMy.length) * 100;
 
     return Column(
       children: [
         Container(
           color: _kSupBg,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
           child: Column(
             children: [
-              Row(
-                children: [
-                  Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kSupBlue, Icons.layers_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kSupGreen, Icons.check_circle_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kSupRed, Icons.pending_actions_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Con Plan', '$planCount', _kSupAmber, Icons.flag_rounded)),
-                ],
-              ),
-              const SizedBox(height: 10),
-              TextField(
-                onChanged: (v) => setState(() => _mySearch = v.trim()),
-                decoration: InputDecoration(
-                  hintText: 'Buscar en mis actividades o áreas...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kSupMuted),
-                  filled: true,
-                  fillColor: Colors.white,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kSupBorder)),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _kSupBorder),
+                ),
+                child: Column(
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text('Progreso de mi Jornada', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: _kSupNavy)),
+                        Text(
+                          '$doneCount de ${allMy.length} (${supPct.toStringAsFixed(0)}%)',
+                          style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: supPct >= 80 ? _kSupGreen : _kSupNavy),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 6),
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(6),
+                      child: LinearProgressIndicator(
+                        value: allMy.isEmpty ? 0.0 : (doneCount / allMy.length),
+                        minHeight: 6,
+                        backgroundColor: const Color(0xFFFEE2E2),
+                        valueColor: AlwaysStoppedAnimation<Color>(supPct >= 80 ? _kSupGreen : (supPct >= 40 ? _kSupAmber : _kSupBlue)),
+                      ),
+                    ),
+                  ],
                 ),
               ),
+              if (_showMySearch) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _mySearch = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar en mis actividades o áreas...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kSupMuted),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18, color: _kSupMuted),
+                      onPressed: () => setState(() {
+                        _showMySearch = false;
+                        _mySearch = '';
+                      }),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _kSupBorder)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _kSupBorder)),
+                  ),
+                ),
+              ],
               const SizedBox(height: 8),
               Row(
                 children: [
@@ -874,16 +905,41 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 8),
+                  const SizedBox(width: 6),
+                  Material(
+                    color: _showMySearch || _mySearch.isNotEmpty ? _kSupNavy : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(() {
+                        _showMySearch = !_showMySearch;
+                        if (!_showMySearch) _mySearch = '';
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _showMySearch || _mySearch.isNotEmpty ? _kSupNavy : _kSupBorder),
+                        ),
+                        child: Icon(
+                          Icons.search_rounded,
+                          size: 18,
+                          color: _showMySearch || _mySearch.isNotEmpty ? Colors.white : _kSupNavy,
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
                   SegmentedButton<bool>(
                     segments: const [
-                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
-                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
+                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 15), label: Text('Lista', style: TextStyle(fontSize: 10.5))),
+                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 15), label: Text('Horario', style: TextStyle(fontSize: 10.5))),
                     ],
                     selected: {_myScheduleMode},
                     onSelectionChanged: (s) => setState(() => _myScheduleMode = s.first),
                     style: ButtonStyle(
                       visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kSupNavy : Colors.white),
                       foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kSupText),
                     ),

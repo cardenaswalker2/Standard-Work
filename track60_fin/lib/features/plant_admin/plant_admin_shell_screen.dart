@@ -2126,6 +2126,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   );
   String? _selectedOperatorId;
   String _activitySearch = '';
+  bool _showActivitySearch = false;
   int _dayFilter = 0; // 0 = Todos, 1..6 = L..S
   bool _scheduleView = false;
   int _wizardStep = 0;
@@ -3140,62 +3141,130 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                             ),
                           ],
                         ),
-                        const SizedBox(height: 10),
+                        const SizedBox(height: 8),
+                        Builder(
+                          builder: (context) {
+                            final totalPlant = plantActivities.length;
+                            final donePlant = plantActivities.where((i) => i.done).length;
+                            final pctPlant = totalPlant == 0 ? 0.0 : (donePlant / totalPlant) * 100;
+                            return Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFE5E5EA)),
+                              ),
+                              child: Column(
+                                children: [
+                                  Row(
+                                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                    children: [
+                                      const Text('Progreso de Actividades', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
+                                      Text(
+                                        '$donePlant de $totalPlant (${pctPlant.toStringAsFixed(0)}%)',
+                                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pctPlant >= 80 ? const Color(0xFF16A34A) : const Color(0xFF002F6C)),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  ClipRRect(
+                                    borderRadius: BorderRadius.circular(6),
+                                    child: LinearProgressIndicator(
+                                      value: totalPlant == 0 ? 0.0 : (donePlant / totalPlant),
+                                      minHeight: 6,
+                                      backgroundColor: const Color(0xFFFEE2E2),
+                                      valueColor: AlwaysStoppedAnimation<Color>(pctPlant >= 80 ? const Color(0xFF34C759) : const Color(0xFF002F6C)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            );
+                          },
+                        ),
+                        if (_showActivitySearch) ...[
+                          const SizedBox(height: 8),
+                          TextField(
+                            autofocus: true,
+                            onChanged: (v) => setState(() => _activitySearch = v),
+                            decoration: InputDecoration(
+                              hintText: 'Buscar por actividad, área o responsable...',
+                              hintStyle: const TextStyle(fontSize: 13),
+                              prefixIcon: const Icon(Icons.search_rounded, size: 20),
+                              suffixIcon: IconButton(
+                                icon: const Icon(Icons.close_rounded, size: 18),
+                                onPressed: () => setState(() {
+                                  _showActivitySearch = false;
+                                  _activitySearch = '';
+                                }),
+                              ),
+                              isDense: true,
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                              enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5E5EA))),
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 8),
                         Row(
                           children: [
-                            _kpiMiniCard('Rutinas', '${groups.length}', const Color(0xFF002F6C)),
-                            const SizedBox(width: 8),
-                            _kpiMiniCard('Hechas', '${plantActivities.where((i) => i.done).length}', const Color(0xFF34C759)),
-                            const SizedBox(width: 8),
-                            _kpiMiniCard('Pendientes', '${plantActivities.where((i) => !i.done).length}', const Color(0xFFFF3B30)),
-                            const SizedBox(width: 8),
-                            _kpiMiniCard('Con Plan', '${groups.where((g) => g.first.requierePlanAccion || g.first.planAccionObligatorio).length}', const Color(0xFFFF9500)),
-                          ],
-                        ),
-                        const SizedBox(height: 10),
-                        TextField(
-                          onChanged: (v) => setState(() => _activitySearch = v),
-                          decoration: InputDecoration(
-                            hintText: 'Buscar por actividad, área o responsable...',
-                            hintStyle: const TextStyle(fontSize: 13),
-                            prefixIcon: const Icon(Icons.search_rounded, size: 20),
-                            isDense: true,
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                            enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E5EA))),
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: const [
-                              {'d': 0, 'l': 'Todos'},
-                              {'d': 1, 'l': 'Lun'},
-                              {'d': 2, 'l': 'Mar'},
-                              {'d': 3, 'l': 'Mié'},
-                              {'d': 4, 'l': 'Jue'},
-                              {'d': 5, 'l': 'Vie'},
-                              {'d': 6, 'l': 'Sáb'},
-                            ].map((item) {
-                              final d = item['d'] as int;
-                              final label = item['l'] as String;
-                              final sel = _dayFilter == d;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                  selected: sel,
-                                  selectedColor: const Color(0xFF002F6C),
-                                  backgroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                  side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                                  onSelected: (_) => setState(() => _dayFilter = d),
+                            Expanded(
+                              child: SingleChildScrollView(
+                                scrollDirection: Axis.horizontal,
+                                child: Row(
+                                  children: const [
+                                    {'d': 0, 'l': 'Todos'},
+                                    {'d': 1, 'l': 'Lun'},
+                                    {'d': 2, 'l': 'Mar'},
+                                    {'d': 3, 'l': 'Mié'},
+                                    {'d': 4, 'l': 'Jue'},
+                                    {'d': 5, 'l': 'Vie'},
+                                    {'d': 6, 'l': 'Sáb'},
+                                  ].map((item) {
+                                    final d = item['d'] as int;
+                                    final label = item['l'] as String;
+                                    final sel = _dayFilter == d;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
+                                        selected: sel,
+                                        selectedColor: const Color(0xFF002F6C),
+                                        backgroundColor: Colors.white,
+                                        visualDensity: VisualDensity.compact,
+                                        side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                        onSelected: (_) => setState(() => _dayFilter = d),
+                                      ),
+                                    );
+                                  }).toList(),
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                              ),
+                            ),
+                            const SizedBox(width: 6),
+                            Material(
+                              color: _showActivitySearch || _activitySearch.isNotEmpty ? const Color(0xFF002F6C) : Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(10),
+                                onTap: () => setState(() {
+                                  _showActivitySearch = !_showActivitySearch;
+                                  if (!_showActivitySearch) _activitySearch = '';
+                                }),
+                                child: Container(
+                                  padding: const EdgeInsets.all(7),
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _showActivitySearch || _activitySearch.isNotEmpty ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                  ),
+                                  child: Icon(
+                                    Icons.search_rounded,
+                                    size: 18,
+                                    color: _showActivitySearch || _activitySearch.isNotEmpty ? Colors.white : const Color(0xFF002F6C),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                     ),

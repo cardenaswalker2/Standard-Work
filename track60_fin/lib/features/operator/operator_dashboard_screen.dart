@@ -47,6 +47,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   int _dayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1; // Día actual por defecto
   String _statusFilter = 'Todas'; // Todas, Pendientes, Completadas
   String _searchQuery = '';
+  bool _showSearch = false;
   bool _scheduleMode = false;
   String _planFilter = 'Todos';
 
@@ -450,24 +451,12 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
     return Column(
       children: [
-        // Encabezado fijo (KPIs + barra de búsqueda + filtros + Lista/Horario)
+        // Encabezado compacto fijo (solo barra de progreso + filtros + lupa + Lista/Horario)
         Container(
           color: _kOpBg,
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
           child: Column(
             children: [
-              Row(
-                children: [
-                  Expanded(child: _buildBentoKpi('Asignadas', '${allMy.length}', _kOpBlue, Icons.layers_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Hechas', '$doneCount', _kOpGreen, Icons.check_circle_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Pendientes', '$pendingCount', _kOpRed, Icons.pending_actions_rounded)),
-                  const SizedBox(width: 8),
-                  Expanded(child: _buildBentoKpi('Avance', '${pct.toStringAsFixed(0)}%', _kOpNavy, Icons.insights_rounded)),
-                ],
-              ),
-              const SizedBox(height: 8),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
@@ -500,29 +489,69 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                   ],
                 ),
               ),
-              const SizedBox(height: 10),
-              TextField(
-                onChanged: (v) => setState(() => _searchQuery = v.trim()),
-                decoration: InputDecoration(
-                  hintText: 'Buscar actividad o área...',
-                  prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kOpMuted),
-                  filled: true,
-                  fillColor: Colors.white,
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(vertical: 10),
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: _kOpBorder)),
+              if (_showSearch) ...[
+                const SizedBox(height: 8),
+                TextField(
+                  autofocus: true,
+                  onChanged: (v) => setState(() => _searchQuery = v.trim()),
+                  decoration: InputDecoration(
+                    hintText: 'Buscar actividad o área...',
+                    prefixIcon: const Icon(Icons.search_rounded, size: 19, color: _kOpMuted),
+                    suffixIcon: IconButton(
+                      icon: const Icon(Icons.close_rounded, size: 18, color: _kOpMuted),
+                      onPressed: () => setState(() {
+                        _showSearch = false;
+                        _searchQuery = '';
+                      }),
+                    ),
+                    filled: true,
+                    fillColor: Colors.white,
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _kOpBorder)),
+                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: _kOpBorder)),
+                  ),
                 ),
-              ),
+              ],
               const SizedBox(height: 8),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _dayChip(0, 'Todos'),
-                    for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
-                  ],
-                ),
+              Row(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          _dayChip(0, 'Todos'),
+                          for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  Material(
+                    color: _showSearch || _searchQuery.isNotEmpty ? _kOpNavy : Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => setState(() {
+                        _showSearch = !_showSearch;
+                        if (!_showSearch) _searchQuery = '';
+                      }),
+                      child: Container(
+                        padding: const EdgeInsets.all(7),
+                        decoration: BoxDecoration(
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _showSearch || _searchQuery.isNotEmpty ? _kOpNavy : _kOpBorder),
+                        ),
+                        child: Icon(
+                          Icons.search_rounded,
+                          size: 18,
+                          color: _showSearch || _searchQuery.isNotEmpty ? Colors.white : _kOpNavy,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 6),
               Row(
@@ -540,6 +569,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                               selected: selected,
                               selectedColor: _kOpBlue,
                               backgroundColor: Colors.white,
+                              visualDensity: VisualDensity.compact,
                               side: BorderSide(color: selected ? _kOpBlue : _kOpBorder),
                               onSelected: (_) => setState(() => _statusFilter = lbl),
                             ),
@@ -548,15 +578,17 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                       ),
                     ),
                   ),
+                  const SizedBox(width: 6),
                   SegmentedButton<bool>(
                     segments: const [
-                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 16), label: Text('Lista', style: TextStyle(fontSize: 11))),
-                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 16), label: Text('Horario', style: TextStyle(fontSize: 11))),
+                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 15), label: Text('Lista', style: TextStyle(fontSize: 10.5))),
+                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 15), label: Text('Horario', style: TextStyle(fontSize: 10.5))),
                     ],
                     selected: {_scheduleMode},
                     onSelectionChanged: (s) => setState(() => _scheduleMode = s.first),
                     style: ButtonStyle(
                       visualDensity: VisualDensity.compact,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                       backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kOpNavy : Colors.white),
                       foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kOpText),
                     ),
