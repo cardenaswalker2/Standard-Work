@@ -125,7 +125,18 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
     );
   }
 
+  bool _isFutureDay(int day) => day > DateTime.now().weekday;
+
   Future<void> _handleCompleteActivity(BuildContext context, ActivityInstance item) async {
+    if (_isFutureDay(item.day) && !item.done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF475569),
+          content: Text('Disponible el día ${_kOpDayNames[item.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+        ),
+      );
+      return;
+    }
     if (item.tipoActividad == 'registro') {
       await MeetingRecordDialog.show(context: context, instance: item);
       return;
@@ -615,6 +626,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
   Widget _dayChip(int day, String label) {
     final selected = _dayFilter == day;
+    final isToday = day != 0 && day == DateTime.now().weekday;
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -625,9 +637,14 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? _kOpNavy : Colors.white,
+              color: selected ? _kOpNavy : (isToday ? const Color(0xFFEFF6FF) : Colors.white),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: selected ? _kOpNavy : _kOpBorder),
+              border: Border.all(
+                color: selected
+                    ? (isToday ? const Color(0xFF38BDF8) : _kOpNavy)
+                    : (isToday ? _kOpBlue : _kOpBorder),
+                width: isToday ? 1.8 : 1.0,
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -636,8 +653,8 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : _kOpText,
+                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w700,
+                  color: selected ? Colors.white : (isToday ? _kOpBlue : _kOpText),
                 ),
               ),
             ),
@@ -650,6 +667,9 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   ({Color bg, Color border, Color accent}) _statusStyle(ActivityInstance item) {
     if (item.done) {
       return (bg: const Color(0xFFF0FDF4), border: const Color(0xFF86EFAC), accent: _kOpGreen);
+    }
+    if (_isFutureDay(item.day)) {
+      return (bg: const Color(0xFFF1F5F9), border: const Color(0xFFCBD5E1), accent: const Color(0xFF94A3B8));
     }
     if (item.state == 'Reprogramada') {
       return (bg: const Color(0xFFFFFBEB), border: const Color(0xFFFDE68A), accent: _kOpAmber);
@@ -1197,6 +1217,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
   Widget _buildStatusBadge(ActivityInstance item) {
     final st = _statusStyle(item);
+    final isLocked = _isFutureDay(item.day) && !item.done;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -1204,7 +1225,19 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: st.border),
       ),
-      child: Text(item.state, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: st.accent)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isLocked) ...[
+            Icon(Icons.lock_outline_rounded, size: 11, color: st.accent),
+            const SizedBox(width: 3),
+          ],
+          Text(
+            isLocked ? 'Próxima' : item.state,
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: st.accent),
+          ),
+        ],
+      ),
     );
   }
 }

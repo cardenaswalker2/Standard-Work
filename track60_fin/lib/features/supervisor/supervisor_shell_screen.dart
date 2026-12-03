@@ -992,6 +992,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   Widget _dayFilterChip(int day, String label, int current, ValueChanged<int> onTap) {
     final selected = day == current;
+    final isToday = day != 0 && day == DateTime.now().weekday;
     return Expanded(
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -1002,9 +1003,14 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
             padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
             alignment: Alignment.center,
             decoration: BoxDecoration(
-              color: selected ? _kSupNavy : Colors.white,
+              color: selected ? _kSupNavy : (isToday ? const Color(0xFFEFF6FF) : Colors.white),
               borderRadius: BorderRadius.circular(9),
-              border: Border.all(color: selected ? _kSupNavy : _kSupBorder),
+              border: Border.all(
+                color: selected
+                    ? (isToday ? const Color(0xFF38BDF8) : _kSupNavy)
+                    : (isToday ? _kSupBlue : _kSupBorder),
+                width: isToday ? 1.8 : 1.0,
+              ),
             ),
             child: FittedBox(
               fit: BoxFit.scaleDown,
@@ -1013,8 +1019,8 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 maxLines: 1,
                 style: TextStyle(
                   fontSize: 11,
-                  fontWeight: FontWeight.w700,
-                  color: selected ? Colors.white : _kSupText,
+                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w700,
+                  color: selected ? Colors.white : (isToday ? _kSupBlue : _kSupText),
                 ),
               ),
             ),
@@ -1096,7 +1102,18 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     }).toList();
   }
 
+  bool _isSupFutureDay(int day) => day > DateTime.now().weekday;
+
   Future<void> _executeSupervisorActivity(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) async {
+    if (_isSupFutureDay(inst.day) && !inst.done) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF475569),
+          content: Text('Disponible el día ${_kSupDayNames[inst.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+        ),
+      );
+      return;
+    }
     if (inst.tipoActividad == 'registro') {
       await MeetingRecordDialog.show(context: context, instance: inst);
     } else {
@@ -1108,6 +1125,9 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   ({Color bg, Color border, Color accent}) _supStatusStyle(ActivityInstance item) {
     if (item.done) {
       return (bg: const Color(0xFFF0FDF4), border: const Color(0xFF86EFAC), accent: _kSupGreen);
+    }
+    if (_isSupFutureDay(item.day)) {
+      return (bg: const Color(0xFFF1F5F9), border: const Color(0xFFCBD5E1), accent: const Color(0xFF94A3B8));
     }
     if (item.state == 'Reprogramada') {
       return (bg: const Color(0xFFFFFBEB), border: const Color(0xFFFDE68A), accent: _kSupAmber);
@@ -1863,12 +1883,26 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   }
 
   Widget _buildStatusPill(ActivityInstance item) {
-    final bg = item.done ? _kSupGreen.withValues(alpha: 0.12) : _kSupAmber.withValues(alpha: 0.12);
-    final fg = item.done ? _kSupGreen : _kSupAmber;
+    final isLocked = _isSupFutureDay(item.day) && !item.done;
+    final bg = item.done
+        ? _kSupGreen.withValues(alpha: 0.12)
+        : (isLocked ? const Color(0xFFE2E8F0) : _kSupAmber.withValues(alpha: 0.12));
+    final fg = item.done
+        ? _kSupGreen
+        : (isLocked ? const Color(0xFF64748B) : _kSupAmber);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
-      child: Text(item.state, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg)),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (isLocked) ...[
+            Icon(Icons.lock_outline_rounded, size: 11, color: fg),
+            const SizedBox(width: 3),
+          ],
+          Text(isLocked ? 'Próxima' : item.state, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg)),
+        ],
+      ),
     );
   }
 }

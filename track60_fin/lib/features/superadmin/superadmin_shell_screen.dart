@@ -3610,6 +3610,7 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                         (6, 'Sáb'),
                       ].map((d) {
                         final sel = _dayFilter == d.$1;
+                        final isToday = d.$1 != 0 && d.$1 == DateTime.now().weekday;
                         return Expanded(
                           child: Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 2),
@@ -3620,9 +3621,14 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                                 padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: sel ? const Color(0xFF002F6C) : Colors.white,
+                                  color: sel ? const Color(0xFF002F6C) : (isToday ? const Color(0xFFEFF6FF) : Colors.white),
                                   borderRadius: BorderRadius.circular(9),
-                                  border: Border.all(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                  border: Border.all(
+                                    color: sel
+                                        ? (isToday ? const Color(0xFF38BDF8) : const Color(0xFF002F6C))
+                                        : (isToday ? const Color(0xFF007AFF) : const Color(0xFFE5E5EA)),
+                                    width: isToday ? 1.8 : 1.0,
+                                  ),
                                 ),
                                 child: FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -3631,8 +3637,8 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                                     maxLines: 1,
                                     style: TextStyle(
                                       fontSize: 11,
-                                      fontWeight: FontWeight.w700,
-                                      color: sel ? Colors.white : const Color(0xFF1D1D1F),
+                                      fontWeight: isToday ? FontWeight.w800 : FontWeight.w700,
+                                      color: sel ? Colors.white : (isToday ? const Color(0xFF007AFF) : const Color(0xFF1D1D1F)),
                                     ),
                                   ),
                                 ),
