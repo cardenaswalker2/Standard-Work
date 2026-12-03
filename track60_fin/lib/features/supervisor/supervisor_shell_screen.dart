@@ -914,7 +914,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                     ),
                   )
                 else if (_myScheduleMode)
-                  ..._buildScheduleView(filtered, (inst) => _openSupervisorActivityActionsSheet(context, provider, inst))
+                  ..._buildScheduleView(filtered, (inst) => _executeSupervisorActivity(context, provider, inst))
                 else
                   ...filtered.map((inst) => _buildMyActivityCard(context, provider, inst)),
               ],
@@ -1199,7 +1199,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   Widget _buildMyActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) {
     final st = _supStatusStyle(inst);
     return InkWell(
-      onTap: () => _openSupervisorActivityActionsSheet(context, provider, inst),
+      onTap: () => _executeSupervisorActivity(context, provider, inst),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),

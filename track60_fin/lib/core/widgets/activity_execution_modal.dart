@@ -655,45 +655,80 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                 const SizedBox(width: 12),
                 Expanded(
                   flex: 2,
-                  child: ElevatedButton.icon(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: canComplete ? const Color(0xFF16A34A) : Colors.grey.shade400,
-                      foregroundColor: Colors.white,
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                    ),
-                    onPressed: !canComplete || _isSubmitting
-                        ? null
-                        : () async {
-                            setState(() => _isSubmitting = true);
-                            final error = await provider.completeActivityInstance(
-                              instanceId: inst.id!,
-                              observaciones: _commentCtrl.text.trim(),
-                              fotoPath: _photoPath,
-                            );
-                            setState(() => _isSubmitting = false);
+                  child: inst.done
+                      ? OutlinedButton.icon(
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: const Color(0xFFDC2626),
+                            side: const BorderSide(color: Color(0xFFDC2626)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: _isSubmitting || inst.id == null
+                              ? null
+                              : () async {
+                                  setState(() => _isSubmitting = true);
+                                  try {
+                                    await provider.reopenActivityInstance(inst.id!);
+                                    if (context.mounted) {
+                                      Navigator.pop(context, true);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(backgroundColor: Color(0xFF16A34A), content: Text('Actividad devuelta a Pendiente')),
+                                      );
+                                    }
+                                  } catch (e) {
+                                    if (context.mounted) {
+                                      setState(() => _isSubmitting = false);
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(backgroundColor: const Color(0xFFDC2626), content: Text('No se pudo reabrir: $e')),
+                                      );
+                                    }
+                                  }
+                                },
+                          icon: const Icon(Icons.undo_rounded, size: 18),
+                          label: Text(
+                            _isSubmitting ? 'Devolviendo...' : 'Marcar como No Hecha',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        )
+                      : ElevatedButton.icon(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: canComplete ? const Color(0xFF16A34A) : Colors.grey.shade400,
+                            foregroundColor: Colors.white,
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                            padding: const EdgeInsets.symmetric(vertical: 14),
+                          ),
+                          onPressed: !canComplete || _isSubmitting
+                              ? null
+                              : () async {
+                                  setState(() => _isSubmitting = true);
+                                  final error = await provider.completeActivityInstance(
+                                    instanceId: inst.id!,
+                                    observaciones: _commentCtrl.text.trim(),
+                                    fotoPath: _photoPath,
+                                  );
+                                  setState(() => _isSubmitting = false);
 
-                            if (context.mounted) {
-                              if (error != null) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(backgroundColor: const Color(0xFFDC2626), content: Text(error)),
-                                );
-                              } else {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(backgroundColor: Color(0xFF16A34A), content: Text('¡Actividad finalizada y validada exitosamente!')),
-                                );
-                                Navigator.pop(context, true);
-                              }
-                            }
-                          },
-                    icon: _isSubmitting
-                        ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : const Icon(Icons.check_circle_rounded, size: 20),
-                    label: Text(
-                      _isSubmitting ? 'Validando...' : 'Marcar como Completada',
-                      style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
-                    ),
-                  ),
+                                  if (context.mounted) {
+                                    if (error != null) {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        SnackBar(backgroundColor: const Color(0xFFDC2626), content: Text(error)),
+                                      );
+                                    } else {
+                                      ScaffoldMessenger.of(context).showSnackBar(
+                                        const SnackBar(backgroundColor: Color(0xFF16A34A), content: Text('¡Actividad finalizada y validada exitosamente!')),
+                                      );
+                                      Navigator.pop(context, true);
+                                    }
+                                  }
+                                },
+                          icon: _isSubmitting
+                              ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                              : const Icon(Icons.check_circle_rounded, size: 20),
+                          label: Text(
+                            _isSubmitting ? 'Validando...' : 'Marcar como Completada',
+                            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                        ),
                 ),
               ],
             ),

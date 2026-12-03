@@ -653,7 +653,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
             ...list.map((inst) {
               final st = _statusStyle(inst);
               return InkWell(
-                onTap: () => _openActivityActionsSheet(context, Provider.of<StandardWorkProvider>(context, listen: false), inst),
+                onTap: () => _handleCompleteActivity(context, inst),
                 borderRadius: BorderRadius.circular(12),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 8),
@@ -862,7 +862,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   Widget _buildActivityCard(BuildContext context, StandardWorkProvider provider, ActivityInstance item) {
     final st = _statusStyle(item);
     return InkWell(
-      onTap: () => _openActivityActionsSheet(context, provider, item),
+      onTap: () => _handleCompleteActivity(context, item),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         margin: const EdgeInsets.only(bottom: 10),
