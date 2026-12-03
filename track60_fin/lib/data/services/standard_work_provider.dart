@@ -2720,6 +2720,49 @@ class StandardWorkProvider with ChangeNotifier {
 
   // --- SUPERVISOR ---
 
+  /// Obtiene las ejecuciones de subtareas para una instancia específica (desde MongoDB si hay sesión cloud)
+  Future<List<SubtaskExecutionModel>> getSubtaskExecutionsForInstance(int instanceId) async {
+    if (await _hasCloudToken()) {
+      try {
+        final rInstId = _remoteInstanceIds[instanceId] ?? '$instanceId';
+        final res = await _safeCloudGet('/subtask-executions?instanceId=$rInstId');
+        if (res is List) {
+          final list = <SubtaskExecutionModel>[];
+          for (final item in res.whereType<Map>()) {
+            final m = Map<String, dynamic>.from(item);
+            final rId = m['id']?.toString() ?? '';
+            final intId = _stableIntId(rId);
+            if (rId.isNotEmpty) _remoteSubtaskExecutionIds[intId] = rId;
+            final rSubId = m['subtaskId']?.toString() ?? '';
+            final matchedSubId = _remoteSubtaskIds.entries
+                .where((e) => e.value == rSubId)
+                .map((e) => e.key)
+                .firstOrNull;
+            list.add(SubtaskExecutionModel(
+              id: intId,
+              subtaskId: matchedSubId ?? int.tryParse(rSubId) ?? _stableIntId(rSubId),
+              instanceId: instanceId,
+              userId: m['userId']?.toString() ?? '',
+              reportada: m['reportada'] == true,
+              aprobada: m['aprobada'] == true,
+              fotoPath: m['fotoPath']?.toString(),
+              comentario: m['comentario']?.toString(),
+              valorMedido: (m['valorMedido'] as num?)?.toDouble(),
+              fechaReporte: m['fechaReporte'] != null ? DateTime.tryParse(m['fechaReporte'].toString())?.toLocal() : null,
+              fechaValidacion: m['fechaValidacion'] != null ? DateTime.tryParse(m['fechaValidacion'].toString())?.toLocal() : null,
+              revisorId: m['revisorId']?.toString(),
+              motivoRechazo: m['motivoRechazo']?.toString(),
+            ));
+          }
+          return list;
+        }
+      } catch (e) {
+        debugPrint('Error cargando ejecuciones de subtarea por instancia cloud: $e');
+      }
+    }
+    return await _db.getSubtaskExecutionsForInstance(instanceId);
+  }
+
   /// Obtiene las evidencias de piso para revisión del supervisor
   Future<List<SubtaskExecutionModel>> getPendingReviewsForPlant() async {
     if (_currentUser == null || (!_currentUser!.isSupervisor && !_currentUser!.isPlantAdmin && !_currentUser!.isSuperAdmin)) {

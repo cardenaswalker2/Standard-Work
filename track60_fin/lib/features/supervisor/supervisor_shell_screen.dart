@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/widgets/action_plan_dialog.dart';
+import '../../core/widgets/activity_inspection_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
 import '../../core/widgets/activity_execution_modal.dart';
 import '../../core/widgets/activity_subtasks_modal.dart';
@@ -1680,27 +1681,49 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
           else
             ...list.map((inst) {
               final opName = usersById[inst.userId]?.nombre ?? inst.userId;
-              return Container(
-                margin: const EdgeInsets.only(bottom: 8),
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _kSupBorder)),
-                child: Row(
-                  children: [
-                    Icon(inst.done ? Icons.check_circle_rounded : Icons.schedule_rounded,
-                        color: inst.done ? _kSupGreen : _kSupAmber, size: 20),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                          Text('$opName · ${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd}',
-                              style: const TextStyle(fontSize: 11, color: _kSupMuted)),
-                        ],
-                      ),
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(14),
+                  onTap: () => ActivityInspectionSheet.show(
+                    context,
+                    instance: inst,
+                    ownerName: opName,
+                  ),
+                  child: Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: _kSupBorder)),
+                    child: Row(
+                      children: [
+                        Icon(inst.done ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                            color: inst.done ? _kSupGreen : _kSupAmber, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                              Text('$opName · ${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd}',
+                                  style: const TextStyle(fontSize: 11, color: _kSupMuted)),
+                              if ((inst.observaciones ?? '').trim().isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 3),
+                                  child: Text(
+                                    '💬 ${(inst.observaciones ?? '').replaceAll(RegExp(r"\[Foto Evidencia:[^\]]+\]"), "📷 Foto adjunta").trim()}',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF002F6C), fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        _buildStatusPill(inst),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right_rounded, size: 18, color: _kSupMuted),
+                      ],
                     ),
-                    _buildStatusPill(inst),
-                  ],
+                  ),
                 ),
               );
             }),

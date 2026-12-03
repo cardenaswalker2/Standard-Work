@@ -13,6 +13,7 @@ import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
 import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
+import '../../core/widgets/activity_inspection_sheet.dart';
 import '../../core/widgets/meeting_record_dialog.dart';
 
 class PlantAdminShellScreen extends StatefulWidget {
@@ -3734,31 +3735,42 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                             final inst = filtered[i];
                             final owner = userMap[inst.userId];
                             final statusColor = inst.done ? const Color(0xFF34C759) : const Color(0xFFFF3B30);
-                            return Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E5EA))),
-                              child: Row(
-                                children: [
-                                  Icon(inst.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: statusColor, size: 20),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          '${owner?.nombre ?? 'Sin asignar'} (${owner?.isSupervisor == true ? 'Supervisor' : 'Operador'})',
-                                          style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1D1D1F)),
-                                        ),
-                                        Text('${dayLabels[inst.day] ?? 'Día ${inst.day}'} · ${inst.timeStart}-${inst.timeEnd}', style: const TextStyle(fontSize: 11, color: Color(0xFF86868B))),
-                                      ],
+                            final ownerName = owner?.nombre ?? 'Sin asignar';
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(14),
+                              onTap: () => ActivityInspectionSheet.show(
+                                context,
+                                instance: inst,
+                                ownerName: ownerName,
+                              ),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E5EA))),
+                                child: Row(
+                                  children: [
+                                    Icon(inst.done ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, color: statusColor, size: 20),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            '$ownerName (${owner?.isSupervisor == true ? 'Supervisor' : 'Operador'})',
+                                            style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF1D1D1F)),
+                                          ),
+                                          Text('${dayLabels[inst.day] ?? 'Día ${inst.day}'} · ${inst.timeStart}-${inst.timeEnd}', style: const TextStyle(fontSize: 11, color: Color(0xFF86868B))),
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
-                                    child: Text(inst.done ? 'Completada' : 'Pendiente', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor)),
-                                  ),
-                                ],
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                                      decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),
+                                      child: Text(inst.done ? 'Completada' : 'Pendiente', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: statusColor)),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF86868B)),
+                                  ],
+                                ),
                               ),
                             );
                           },
