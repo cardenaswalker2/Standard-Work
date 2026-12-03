@@ -199,22 +199,15 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-                                decoration: BoxDecoration(
-                                  color: _darnelNavy,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(Icons.shield_rounded, color: Colors.white, size: 12),
-                                    SizedBox(width: 5),
-                                    Text(
-                                      'SUPERADMIN',
-                                      style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.5),
-                                    ),
-                                  ],
+                              Tooltip(
+                                message: 'Super Admin',
+                                child: Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    color: _darnelNavy,
+                                    borderRadius: BorderRadius.circular(11),
+                                  ),
+                                  child: const Icon(Icons.shield_rounded, color: Colors.white, size: 17),
                                 ),
                               ),
                               const SizedBox(width: 10),
@@ -3074,9 +3067,10 @@ class _SuperAdminCorporateDispatchTab extends StatefulWidget {
 
 class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDispatchTab> {
   String _search = '';
+  bool _showSearch = false;
   String _plantFilter = 'ALL';
+  String _statusFilter = 'Todas';
   int _dayFilter = 0; // 0 = Todos, 1..6 = Lun..Sáb
-  bool _scheduleView = false; // false = Lista, true = Horario / Calendario
 
   void _openCreateDispatchSheet(BuildContext context, {ActivityInstance? editingActivity}) {
     showModalBottomSheet(
@@ -3341,6 +3335,8 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
       final owner = usersById[inst.userId];
       if (_plantFilter != 'ALL' && inst.plantId != _plantFilter && owner?.plantId != _plantFilter) return false;
       if (_dayFilter != 0 && inst.day != _dayFilter) return false;
+      if (_statusFilter == 'Pendientes' && inst.done) return false;
+      if (_statusFilter == 'Completadas' && !inst.done) return false;
       if (_search.isNotEmpty) {
         final q = _search.toLowerCase();
         final ownerName = (owner?.nombre ?? '').toLowerCase();
@@ -3429,95 +3425,179 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                       ],
                     ),
                     const SizedBox(height: 10),
-                    // TARJETAS RESUMEN ARRIBA (ESTILO APPLE)
+                    Builder(
+                      builder: (context) {
+                        final totalCorp = filtered.length;
+                        final doneCorp = filtered.where((i) => i.done).length;
+                        final pctCorp = totalCorp == 0 ? 0.0 : (doneCorp / totalCorp) * 100;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: const Color(0xFFE5E5EA)),
+                          ),
+                          child: Column(
+                            children: [
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                children: [
+                                  const Text('Progreso Corporativo', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
+                                  Text(
+                                    '$doneCorp de $totalCorp (${pctCorp.toStringAsFixed(0)}%)',
+                                    style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: pctCorp >= 80 ? const Color(0xFF16A34A) : const Color(0xFF002F6C)),
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 6),
+                              ClipRRect(
+                                borderRadius: BorderRadius.circular(6),
+                                child: LinearProgressIndicator(
+                                  value: totalCorp == 0 ? 0.0 : (doneCorp / totalCorp),
+                                  minHeight: 6,
+                                  backgroundColor: const Color(0xFFFEE2E2),
+                                  valueColor: AlwaysStoppedAnimation<Color>(pctCorp >= 80 ? const Color(0xFF34C759) : const Color(0xFF002F6C)),
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
+                    ),
+                    if (_showSearch) ...[
+                      const SizedBox(height: 8),
+                      TextField(
+                        autofocus: true,
+                        onChanged: (v) => setState(() => _search = v),
+                        decoration: InputDecoration(
+                          hintText: 'Buscar por actividad, área o responsable...',
+                          hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8E8E93)),
+                          prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8E8E93)),
+                          suffixIcon: IconButton(
+                            icon: const Icon(Icons.close_rounded, size: 18, color: Color(0xFF8E8E93)),
+                            onPressed: () => setState(() {
+                              _showSearch = false;
+                              _search = '';
+                            }),
+                          ),
+                          isDense: true,
+                          filled: true,
+                          fillColor: Colors.white,
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide.none),
+                          enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: const BorderSide(color: Color(0xFFE5E5EA))),
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
                     Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Expanded(
-                          child: _buildDispatchKpiCard(
-                            'Rutinas',
-                            '${groups.length}',
-                            const Color(0xFF007AFF),
-                            Icons.layers_rounded,
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              PopupMenuButton<String>(
+                                initialValue: _plantFilter,
+                                onSelected: (v) => setState(() => _plantFilter = v),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                itemBuilder: (_) => [
+                                  const PopupMenuItem(value: 'ALL', child: Text('Todas las Plantas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                  ...plants.map((p) => PopupMenuItem(value: p.id, child: Text(p.nombre, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)))),
+                                ],
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _plantFilter == 'ALL' ? Colors.white : const Color(0xFF007AFF).withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _plantFilter == 'ALL' ? const Color(0xFFE5E5EA) : const Color(0xFF007AFF)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.factory_rounded, size: 14, color: _plantFilter == 'ALL' ? const Color(0xFF002F6C) : const Color(0xFF007AFF)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        _plantFilter == 'ALL'
+                                            ? 'Planta: Todas'
+                                            : plants.firstWhere((p) => p.id == _plantFilter, orElse: () => plants.first).nombre,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _plantFilter == 'ALL' ? const Color(0xFF1D1D1F) : const Color(0xFF007AFF),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _plantFilter == 'ALL' ? const Color(0xFF86868B) : const Color(0xFF007AFF)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              PopupMenuButton<String>(
+                                initialValue: _statusFilter,
+                                onSelected: (v) => setState(() => _statusFilter = v),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                itemBuilder: (_) => const [
+                                  PopupMenuItem(value: 'Todas', child: Text('Todas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                  PopupMenuItem(value: 'Pendientes', child: Text('Pendientes', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                  PopupMenuItem(value: 'Completadas', child: Text('Completadas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                ],
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: _statusFilter == 'Todas' ? Colors.white : const Color(0xFF007AFF).withValues(alpha: 0.1),
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(color: _statusFilter == 'Todas' ? const Color(0xFFE5E5EA) : const Color(0xFF007AFF)),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.filter_list_rounded, size: 14, color: _statusFilter == 'Todas' ? const Color(0xFF002F6C) : const Color(0xFF007AFF)),
+                                      const SizedBox(width: 5),
+                                      Text(
+                                        'Estado: $_statusFilter',
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: _statusFilter == 'Todas' ? const Color(0xFF1D1D1F) : const Color(0xFF007AFF),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 3),
+                                      Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _statusFilter == 'Todas' ? const Color(0xFF86868B) : const Color(0xFF007AFF)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildDispatchKpiCard(
-                            'Hechas',
-                            '${filtered.where((i) => i.done).length}',
-                            const Color(0xFF34C759),
-                            Icons.check_circle_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildDispatchKpiCard(
-                            'Pendientes',
-                            '${filtered.where((i) => !i.done).length}',
-                            const Color(0xFFFF3B30),
-                            Icons.pending_actions_rounded,
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: _buildDispatchKpiCard(
-                            'Con Plan',
-                            '${groups.where((g) => g.first.requierePlanAccion || g.first.planAccionObligatorio).length}',
-                            const Color(0xFFFF9500),
-                            Icons.flag_rounded,
+                        const SizedBox(width: 6),
+                        Material(
+                          color: _showSearch || _search.isNotEmpty ? const Color(0xFF002F6C) : Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () => setState(() {
+                              _showSearch = !_showSearch;
+                              if (!_showSearch) _search = '';
+                            }),
+                            child: Container(
+                              padding: const EdgeInsets.all(7),
+                              decoration: BoxDecoration(
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: _showSearch || _search.isNotEmpty ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                              ),
+                              child: Icon(
+                                Icons.search_rounded,
+                                size: 18,
+                                color: _showSearch || _search.isNotEmpty ? Colors.white : const Color(0xFF002F6C),
+                              ),
+                            ),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      onChanged: (v) => setState(() => _search = v),
-                      decoration: InputDecoration(
-                        hintText: 'Buscar por actividad, área o responsable...',
-                        hintStyle: const TextStyle(fontSize: 13, color: Color(0xFF8E8E93)),
-                        prefixIcon: const Icon(Icons.search_rounded, size: 20, color: Color(0xFF8E8E93)),
-                        isDense: true,
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide.none),
-                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: const BorderSide(color: Color(0xFFE5E5EA))),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              label: Text('Todas', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: _plantFilter == 'ALL' ? Colors.white : const Color(0xFF1D1D1F))),
-                              selected: _plantFilter == 'ALL',
-                              selectedColor: const Color(0xFF007AFF),
-                              backgroundColor: Colors.white,
-                              side: BorderSide(color: _plantFilter == 'ALL' ? const Color(0xFF007AFF) : const Color(0xFFE5E5EA)),
-                              onSelected: (_) => setState(() => _plantFilter = 'ALL'),
-                            ),
-                          ),
-                          ...plants.map((p) {
-                            final sel = _plantFilter == p.id;
-                            return Padding(
-                              padding: const EdgeInsets.only(right: 8),
-                              child: ChoiceChip(
-                                label: Text(p.nombre, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                selected: sel,
-                                selectedColor: const Color(0xFF007AFF),
-                                backgroundColor: Colors.white,
-                                side: BorderSide(color: sel ? const Color(0xFF007AFF) : const Color(0xFFE5E5EA)),
-                                onSelected: (_) => setState(() => _plantFilter = p.id),
-                              ),
-                            );
-                          }),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    // FILTRO POR DÍA (ANCHO COMPLETO) + MODO LISTA / HORARIO DEBAJO
+                    const SizedBox(height: 6),
                     SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
                       child: Row(
@@ -3546,34 +3626,6 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                         }).toList(),
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Container(
-                        padding: const EdgeInsets.all(3),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE5E5EA),
-                          borderRadius: BorderRadius.circular(10),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            _viewToggleBtn(
-                              icon: Icons.view_agenda_outlined,
-                              label: 'Lista',
-                              active: !_scheduleView,
-                              onTap: () => setState(() => _scheduleView = false),
-                            ),
-                            _viewToggleBtn(
-                              icon: Icons.calendar_view_day_rounded,
-                              label: 'Horario',
-                              active: _scheduleView,
-                              onTap: () => setState(() => _scheduleView = true),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
                   ],
                 ),
               ),
@@ -3593,67 +3645,7 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                           ],
                         ),
                       )
-                    : _scheduleView
-                        ? ListView.separated(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 125),
-                            itemCount: groups.length,
-                            separatorBuilder: (_, __) => const SizedBox(height: 8),
-                            itemBuilder: (_, idx) {
-                              final grp = groups[idx];
-                              final first = grp.first;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(14),
-                                onTap: () => _openGroupDetailSheet(context, grp, usersById),
-                                child: Container(
-                                  padding: const EdgeInsets.all(12),
-                                  decoration: BoxDecoration(
-                                    color: Colors.white,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: const Color(0xFFE5E5EA)),
-                                  ),
-                                  child: Row(
-                                    children: [
-                                      Container(
-                                        width: 68,
-                                        padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                        decoration: BoxDecoration(
-                                          color: const Color(0xFF002F6C).withValues(alpha: 0.08),
-                                          borderRadius: BorderRadius.circular(10),
-                                        ),
-                                        child: Column(
-                                          children: [
-                                            Text(first.timeStart, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF002F6C))),
-                                            Text(first.timeEnd, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                                          ],
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(first.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700, color: Color(0xFF1D1D1F))),
-                                            const SizedBox(height: 2),
-                                            Text(
-                                              '${first.area} · ${first.plantId} · ${grp.length} asig.',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 11.5, color: Color(0xFF8E8E93)),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                      IconButton(
-                                        icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF002F6C)),
-                                        onPressed: () => _openCreateDispatchSheet(context, editingActivity: first),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
-                          )
-                        : LayoutBuilder(
+                    : LayoutBuilder(
                         builder: (ctx, constraints) {
                           final isWide = constraints.maxWidth >= 720;
                           if (isWide) {
