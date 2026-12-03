@@ -4,6 +4,7 @@ import '../../data/models/app_models.dart';
 import '../../data/services/standard_work_provider.dart';
 import '../../data/services/proplanes_excel_service.dart';
 import '../../core/theme/app_theme.dart';
+import '../../core/widgets/action_plan_dialog.dart';
 
 class ProPlanesScreen extends StatefulWidget {
   final bool embedded;
@@ -167,48 +168,45 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
     );
   }
 
-  void _showStatusUpdateDialog(BuildContext context, ProPlanModel plan, StandardWorkProvider provider) {
+  void _confirmDeletePlan(BuildContext context, ProPlanModel plan, StandardWorkProvider provider) {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: const Text('Actualizar Estado del Plan', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _buildStatusOption(ctx, plan, 'Pendiente', const Color(0xFFD97706), provider),
-            _buildStatusOption(ctx, plan, 'En Proceso', const Color(0xFF0284C7), provider),
-            _buildStatusOption(ctx, plan, 'Cumplido', const Color(0xFF16A34A), provider),
-            _buildStatusOption(ctx, plan, 'Vencido', const Color(0xFFDC2626), provider),
-          ],
-        ),
+        title: const Text('Eliminar Plan de Acción', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
+        content: Text('¿Seguro que deseas eliminar "${plan.plan.isNotEmpty ? plan.plan : 'este plan'}"?'),
         actions: [
-          TextButton(
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFFDC2626)),
             onPressed: () async {
               Navigator.pop(ctx);
               await provider.deleteProPlan(plan.id!);
             },
-            child: const Text('Eliminar Plan', style: TextStyle(color: Color(0xFFDC2626))),
+            child: const Text('Eliminar', style: TextStyle(color: Colors.white)),
           ),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cerrar')),
         ],
       ),
     );
   }
 
-  Widget _buildStatusOption(BuildContext ctx, ProPlanModel plan, String status, Color color, StandardWorkProvider provider) {
-    final isCurrent = plan.estado == status;
-    return ListTile(
-      dense: true,
-      leading: Icon(
-        isCurrent ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
-        color: color,
+  Widget _buildPlanKpi(String label, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: const Color(0xFFE2E8F0)),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+          ],
+        ),
       ),
-      title: Text(status, style: TextStyle(fontWeight: isCurrent ? FontWeight.bold : FontWeight.normal, color: color)),
-      onTap: () async {
-        Navigator.pop(ctx);
-        await provider.updateProPlanStatus(planId: plan.id!, nuevoEstado: status);
-      },
     );
   }
 
@@ -299,47 +297,74 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
               const SizedBox(height: 8),
 
               // Chips de Estado
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido', 'Vencido'].map((st) {
-                    final isSel = _selectedStatus == st;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(st, style: TextStyle(fontSize: 10, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                        selected: isSel,
-                        selectedColor: const Color(0xFF002F6C),
-                        labelStyle: TextStyle(color: isSel ? Colors.white : Colors.black87),
-                        onSelected: (val) {
-                          if (val) setState(() => _selectedStatus = st);
-                        },
-                      ),
-                    );
-                  }).toList(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido', 'Vencido'].map((st) {
+                      final isSel = _selectedStatus == st;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(st, style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
+                          selected: isSel,
+                          selectedColor: const Color(0xFF002F6C),
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          labelStyle: TextStyle(color: isSel ? Colors.white : const Color(0xFF334155)),
+                          onSelected: (val) {
+                            if (val) setState(() => _selectedStatus = st);
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
               const SizedBox(height: 6),
 
               // Chips de Área
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: areas.map((ar) {
-                    final isSel = _selectedArea == ar;
-                    return Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: FilterChip(
-                        label: Text(ar, style: TextStyle(fontSize: 10, fontWeight: isSel ? FontWeight.bold : FontWeight.normal)),
-                        selected: isSel,
-                        onSelected: (val) {
-                          setState(() => _selectedArea = val ? ar : 'Todas');
-                        },
-                      ),
-                    );
-                  }).toList(),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: areas.map((ar) {
+                      final isSel = _selectedArea == ar;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: FilterChip(
+                          label: Text(ar, style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
+                          selected: isSel,
+                          selectedColor: const Color(0xFFDBEAFE),
+                          backgroundColor: const Color(0xFFF8FAFC),
+                          onSelected: (val) {
+                            setState(() => _selectedArea = val ? ar : 'Todas');
+                          },
+                        ),
+                      );
+                    }).toList(),
+                  ),
                 ),
               ),
+            ],
+          ),
+        ),
+
+        // RESUMEN KPI DE PLANES
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          child: Row(
+            children: [
+              _buildPlanKpi('Total', '${allPlans.length}', const Color(0xFF002F6C)),
+              const SizedBox(width: 8),
+              _buildPlanKpi('Pendientes', '${allPlans.where((p) => p.estado == 'Pendiente').length}', const Color(0xFFD97706)),
+              const SizedBox(width: 8),
+              _buildPlanKpi('En Proceso', '${allPlans.where((p) => p.estado == 'En Proceso').length}', const Color(0xFF0284C7)),
+              const SizedBox(width: 8),
+              _buildPlanKpi('Cumplidos', '${allPlans.where((p) => p.estado == 'Cumplido').length}', const Color(0xFF16A34A)),
+              const SizedBox(width: 8),
+              _buildPlanKpi('Vencidos', '${allPlans.where((p) => p.estado == 'Vencido' || p.isVencido).length}', const Color(0xFFDC2626)),
             ],
           ),
         ),
@@ -366,6 +391,7 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                   separatorBuilder: (_, __) => const SizedBox(height: 10),
                   itemBuilder: (context, index) {
                     final plan = filtered[index];
+                    final isOverdue = plan.estado == 'Vencido' || plan.isVencido;
                     Color statusColor;
                     switch (plan.estado) {
                       case 'Cumplido':
@@ -378,8 +404,16 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                         statusColor = const Color(0xFFDC2626);
                         break;
                       default:
-                        statusColor = const Color(0xFFD97706);
+                        statusColor = isOverdue ? const Color(0xFFDC2626) : const Color(0xFFD97706);
                     }
+
+                    final pctVal = (plan.porcentajeAvance * 100).clamp(0, 100).toInt();
+                    final hasOrigin = plan.activityNombre != null && plan.activityNombre!.trim().isNotEmpty;
+                    final titleText = plan.plan.trim().isNotEmpty
+                        ? plan.plan.trim()
+                        : (hasOrigin ? plan.activityNombre!.trim() : 'Plan de Acción');
+                    final respText = plan.responsable.trim().isNotEmpty ? plan.responsable.trim() : 'Sin asignar';
+                    final dateText = plan.fechaCompromiso.trim().isNotEmpty ? plan.fechaCompromiso.trim() : 'Sin fecha';
 
                     return Container(
                       decoration: BoxDecoration(
@@ -392,74 +426,161 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => _showStatusUpdateDialog(context, plan, provider),
-                          child: Padding(
-                            padding: const EdgeInsets.all(14),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
+                          onTap: () => ActionPlanDialog.show(context: context, existingPlan: plan),
+                          child: IntrinsicHeight(
+                            child: Row(
                               children: [
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: const Color(0xFF002F6C).withValues(alpha: 0.1),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        '#${plan.id ?? (index + 1)} · ${plan.area}',
-                                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
-                                      ),
+                                Container(
+                                  width: 4,
+                                  decoration: BoxDecoration(
+                                    color: statusColor,
+                                    borderRadius: const BorderRadius.only(
+                                      topLeft: Radius.circular(14),
+                                      bottomLeft: Radius.circular(14),
                                     ),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: statusColor.withValues(alpha: 0.12),
-                                        borderRadius: BorderRadius.circular(6),
-                                      ),
-                                      child: Text(
-                                        plan.estado.toUpperCase(),
-                                        style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  plan.plan,
-                                  style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
-                                ),
-                                if (plan.comentarios != null && plan.comentarios!.isNotEmpty) ...[
-                                  const SizedBox(height: 4),
-                                  Text(
-                                    plan.comentarios!,
-                                    style: TextStyle(fontSize: 11, color: Colors.grey.shade600, fontStyle: FontStyle.italic),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
                                   ),
-                                ],
-                                const SizedBox(height: 10),
-                                const Divider(height: 1),
-                                const SizedBox(height: 8),
-                                Row(
-                                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                                  children: [
-                                    Row(
+                                ),
+                                Expanded(
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(14),
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
-                                        const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF64748B)),
-                                        const SizedBox(width: 4),
-                                        Text(plan.responsable, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155))),
+                                        Row(
+                                          children: [
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: const Color(0xFF002F6C).withValues(alpha: 0.08),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                plan.area.isNotEmpty ? plan.area : 'Operaciones',
+                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 6),
+                                            Expanded(
+                                              child: Align(
+                                                alignment: Alignment.centerLeft,
+                                                child: Container(
+                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                  decoration: BoxDecoration(
+                                                    color: hasOrigin ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+                                                    borderRadius: BorderRadius.circular(6),
+                                                  ),
+                                                  child: Text(
+                                                    hasOrigin ? '🔗 ${plan.activityNombre!.trim()}' : 'Plan de Planta',
+                                                    maxLines: 1,
+                                                    overflow: TextOverflow.ellipsis,
+                                                    style: TextStyle(
+                                                      fontSize: 10,
+                                                      fontWeight: FontWeight.w600,
+                                                      color: hasOrigin ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 8),
+                                            Container(
+                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              decoration: BoxDecoration(
+                                                color: statusColor.withValues(alpha: 0.12),
+                                                borderRadius: BorderRadius.circular(6),
+                                              ),
+                                              child: Text(
+                                                '${plan.estado.toUpperCase()} · $pctVal%',
+                                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                                              ),
+                                            ),
+                                            if (plan.id != null) ...[
+                                              const SizedBox(width: 4),
+                                              IconButton(
+                                                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                                                tooltip: 'Eliminar plan',
+                                                visualDensity: VisualDensity.compact,
+                                                padding: EdgeInsets.zero,
+                                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                                onPressed: () => _confirmDeletePlan(context, plan, provider),
+                                              ),
+                                            ],
+                                          ],
+                                        ),
+                                        const SizedBox(height: 8),
+                                        Text(
+                                          titleText,
+                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                        ),
+                                        if (plan.comentarios != null && plan.comentarios!.trim().isNotEmpty) ...[
+                                          const SizedBox(height: 4),
+                                          Text(
+                                            plan.comentarios!.trim(),
+                                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                        ],
+                                        const SizedBox(height: 10),
+                                        Row(
+                                          children: [
+                                            Expanded(
+                                              child: ClipRRect(
+                                                borderRadius: BorderRadius.circular(6),
+                                                child: LinearProgressIndicator(
+                                                  value: plan.porcentajeAvance.clamp(0.0, 1.0),
+                                                  minHeight: 6,
+                                                  backgroundColor: const Color(0xFFF1F5F9),
+                                                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                                                ),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            Text(
+                                              '$pctVal%',
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor),
+                                            ),
+                                          ],
+                                        ),
+                                        const SizedBox(height: 10),
+                                        const Divider(height: 1),
+                                        const SizedBox(height: 8),
+                                        Row(
+                                          children: [
+                                            const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF64748B)),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: Text(
+                                                respText,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+                                              ),
+                                            ),
+                                            Icon(
+                                              Icons.event_rounded,
+                                              size: 14,
+                                              color: isOverdue ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                                            ),
+                                            const SizedBox(width: 4),
+                                            Text(
+                                              'Límite: $dateText',
+                                              style: TextStyle(
+                                                fontSize: 11,
+                                                fontWeight: isOverdue ? FontWeight.w700 : FontWeight.normal,
+                                                color: isOverdue ? const Color(0xFFDC2626) : const Color(0xFF64748B),
+                                              ),
+                                            ),
+                                            const SizedBox(width: 10),
+                                            const Text(
+                                              'Editar >',
+                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+                                            ),
+                                          ],
+                                        ),
                                       ],
                                     ),
-                                    Row(
-                                      children: [
-                                        const Icon(Icons.event_rounded, size: 14, color: Color(0xFF64748B)),
-                                        const SizedBox(width: 4),
-                                        Text('Límite: ${plan.fechaCompromiso}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                                      ],
-                                    ),
-                                  ],
+                                  ),
                                 ),
                               ],
                             ),
