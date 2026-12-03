@@ -422,11 +422,13 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
     String? statusFilter,
     String? criticalityFilter,
     String? plantFilter,
+    int? dayFilter,
   }) {
     final activityById = {for (final a in provider.activities) a.id: a};
     final tasks = provider.instances.where((t) {
       final act = activityById[t.activityId];
       if (plantFilter != null && plantFilter != 'TODAS' && t.plantId != plantFilter) return false;
+      if (dayFilter != null && dayFilter != 0 && t.day != dayFilter) return false;
       if (criticalityFilter != null && criticalityFilter != 'TODAS') {
         final crit = (act?.prioridad ?? 'MEDIA').toUpperCase();
         if (crit != criticalityFilter.toUpperCase()) return false;
@@ -1353,7 +1355,17 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
               final trendCard = WeeklyTrendLineCard(
                 values: weeklyTrend,
                 title: 'Tendencia Semanal Multiplanta',
-                subtitle: 'Evolución de cumplimiento Lunes a Viernes',
+                subtitle: 'Evolución de cumplimiento Lunes a Viernes (toca un día)',
+                onDayTap: (dayIdx) {
+                  const dayNames = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
+                  final d = dayIdx.clamp(0, 4);
+                  _showFilteredTasksSheet(
+                    context,
+                    provider,
+                    title: 'Cumplimiento · Día ${dayNames[d]}',
+                    dayFilter: d + 1,
+                  );
+                },
               );
               final statusCard = TaskStatusDoughnutCard(
                 completadas: completadasCount,
@@ -1782,7 +1794,13 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
                             padding: const EdgeInsets.symmetric(horizontal: 2),
                             child: InkWell(
                               borderRadius: BorderRadius.circular(8),
-                              onTap: () => _showFilteredTasksSheet(context, provider, title: '${p.nombre} · Día ${d.$2}', plantFilter: p.id),
+                              onTap: () => _showFilteredTasksSheet(
+                                context,
+                                provider,
+                                title: '${p.nombre} · Día ${d.$2}',
+                                plantFilter: p.id,
+                                dayFilter: d.$1,
+                              ),
                               child: Container(
                                 height: 30,
                                 alignment: Alignment.center,
@@ -1845,7 +1863,19 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
                   topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
                   leftTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, reservedSize: 26, getTitlesWidget: (v, _) => Text('${v.toInt()}', style: const TextStyle(fontSize: 9.5, color: Color(0xFF8E8E93))))),
-                  bottomTitles: AxisTitles(sideTitles: SideTitles(showTitles: true, getTitlesWidget: (v, _) => Padding(padding: const EdgeInsets.only(top: 6), child: Text(dayLabels[v.toInt() + 1] ?? '', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700))))),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      interval: 1,
+                      getTitlesWidget: (v, _) {
+                        if (v != v.roundToDouble()) return const SizedBox.shrink();
+                        return Padding(
+                          padding: const EdgeInsets.only(top: 6),
+                          child: Text(dayLabels[v.toInt() + 1] ?? '', style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+                        );
+                      },
+                    ),
+                  ),
                 ),
                 barGroups: List.generate(6, (i) => BarChartGroupData(
                   x: i,

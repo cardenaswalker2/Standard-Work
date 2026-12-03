@@ -422,7 +422,10 @@ class WeeklyTrendLineCard extends StatelessWidget {
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      interval: 1,
+                      reservedSize: 26,
                       getTitlesWidget: (val, meta) {
+                        if (val != val.roundToDouble()) return const SizedBox.shrink();
                         const days = ['Lun', 'Mar', 'Mié', 'Jue', 'Vie'];
                         final idx = val.toInt();
                         if (idx >= 0 && idx < days.length) {
@@ -1544,7 +1547,10 @@ class WeeklyComplianceBarChartCard extends StatelessWidget {
                   bottomTitles: AxisTitles(
                     sideTitles: SideTitles(
                       showTitles: true,
+                      interval: 1,
+                      reservedSize: 28,
                       getTitlesWidget: (v, m) {
+                        if (v != v.roundToDouble()) return const SizedBox.shrink();
                         final idx = v.toInt();
                         if (idx >= 0 && idx < days.length) {
                           return Padding(
