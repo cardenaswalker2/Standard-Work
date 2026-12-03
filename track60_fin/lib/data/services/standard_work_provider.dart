@@ -65,6 +65,24 @@ class StandardWorkProvider with ChangeNotifier {
   List<ExtraTaskRequestModel> _extraTaskRequests = [];
   List<MeetingRecordModel> _meetingRecords = [];
   List<ActivityTemplateModel> _templates = [];
+  List<AnnouncementModel> _dailyAnnouncements = [];
+
+  List<AnnouncementModel> get dailyAnnouncements => _dailyAnnouncements;
+
+  List<AnnouncementModel> dailyAnnouncementsForDay(int day, {String? plantIdFilter}) {
+    final userPlant = plantIdFilter ?? _currentUser?.plantId ?? '';
+    return _dailyAnnouncements.where((a) {
+      if (plantIdFilter == null &&
+          _currentUser != null &&
+          !_currentUser!.isSuperAdmin &&
+          !_currentUser!.isUltraAdmin) {
+        if (a.plantId != 'ALL' && a.plantId != userPlant) return false;
+      } else if (plantIdFilter != null && plantIdFilter != 'ALL') {
+        if (a.plantId != 'ALL' && a.plantId != plantIdFilter) return false;
+      }
+      return a.appliesToDay(day);
+    }).toList();
+  }
 
   bool _isLoading = false;
 
@@ -706,8 +724,9 @@ class StandardWorkProvider with ChangeNotifier {
                 ? _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$_currentWeekKey')
                 : Future.value(null),
             _safeCloudGet('/notifications'),
+            _safeCloudGet('/announcements'),
           ])
-        : Future.value(List<dynamic>.filled(9, null));
+        : Future.value(List<dynamic>.filled(10, null));
 
     final results = await Future.wait<dynamic>([
       localUsersFuture,
@@ -738,6 +757,14 @@ class StandardWorkProvider with ChangeNotifier {
     final cloudTpls = cloudResList[6];
     final cloudInsts = cloudResList[7];
     final cloudNotifsRes = cloudResList[8];
+    final cloudAnnouncements = cloudResList.length > 9 ? cloudResList[9] : null;
+
+    if (cloudAnnouncements is List) {
+      _dailyAnnouncements = cloudAnnouncements
+          .whereType<Map>()
+          .map((m) => AnnouncementModel.fromMap(Map<String, dynamic>.from(m)))
+          .toList();
+    }
 
     if (cloudUsers is List) {
       _cloudUserIds.clear();
@@ -2699,6 +2726,63 @@ class StandardWorkProvider with ChangeNotifier {
   }
 
   final Map<int, String> _remoteNotificationIds = {};
+
+  /// Crea un anuncio corporativo o de planta visible en los días configurados
+  Future<void> createAnnouncement({
+    required String plantId,
+    required String tipo,
+    required String titulo,
+    required String mensaje,
+    required String dias,
+  }) async {
+    if (_currentUser == null) return;
+    final resolvedPlant = (_currentUser!.isSuperAdmin || _currentUser!.isUltraAdmin)
+        ? plantId
+        : _currentUser!.plantId;
+    if (await _hasCloudToken()) {
+      final res = await ApiClient.instance.post('/announcements', {
+        'plantId': resolvedPlant,
+        'tipo': tipo,
+        'titulo': titulo,
+        'mensaje': mensaje,
+        'dias': dias,
+      });
+      if (res is Map) {
+        _dailyAnnouncements.insert(0, AnnouncementModel.fromMap(Map<String, dynamic>.from(res)));
+      }
+    } else {
+      _dailyAnnouncements.insert(
+        0,
+        AnnouncementModel(
+          id: 'local_${DateTime.now().millisecondsSinceEpoch}',
+          plantId: resolvedPlant,
+          tipo: tipo,
+          titulo: titulo,
+          mensaje: mensaje,
+          dias: dias,
+          creadoPor: _currentUser!.nombre,
+          creadoPorRol: _currentUser!.rol,
+          createdAt: DateTime.now(),
+        ),
+      );
+    }
+    await _pushNotification(
+      targetUserId: 'ALL',
+      targetPlantId: resolvedPlant,
+      title: 'Nuevo Anuncio ($tipo): $titulo',
+      body: mensaje.isNotEmpty ? mensaje : 'Revisa el anuncio fijado en tu Día a Día.',
+      type: 'alert',
+    );
+    await refreshData();
+  }
+
+  Future<void> deleteAnnouncement(String id) async {
+    if (await _hasCloudToken() && !id.startsWith('local_')) {
+      await ApiClient.instance.delete('/announcements/$id');
+    }
+    _dailyAnnouncements.removeWhere((a) => a.id == id);
+    notifyListeners();
+  }
 
   /// Elimina una notificación definitivamente de MongoDB Atlas (Super/Ultra Admin) y de la lista local
   Future<void> deleteCloudNotification(NotificationModel notif) async {

@@ -12,6 +12,7 @@ import '../login/login_screen.dart';
 import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
 import '../../core/widgets/notifications_sheet.dart';
+import '../../core/widgets/announcement_widgets.dart';
 
 class SuperAdminShellScreen extends StatefulWidget {
   const SuperAdminShellScreen({super.key});
@@ -3576,6 +3577,10 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                   ],
                 ),
               ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: AnnouncementBannerStrip(dayFilter: _dayFilter, plantIdFilter: _plantFilter, allowManage: true),
+              ),
               Expanded(
                 child: groups.isEmpty
                     ? Center(
@@ -3684,7 +3689,11 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
           top: false,
           child: FloatingActionButton.extended(
             heroTag: 'superadmin_create_act_fab',
-            onPressed: () => _openCreateDispatchSheet(context),
+            onPressed: () => showCreateChoiceSheet(
+              context,
+              onCreateActivity: () => _openCreateDispatchSheet(context),
+              onCreateAnnouncement: () => CreateAnnouncementDialog.show(context, isSuperAdmin: true),
+            ),
             backgroundColor: const Color(0xFF002F6C),
             foregroundColor: Colors.white,
             elevation: 6,

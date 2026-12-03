@@ -1581,3 +1581,64 @@ class AccessLogEntry {
     );
   }
 }
+
+/// ========================================================
+/// MODELO: ANUNCIO CORPORATIVO / DE PLANTA (FIJO EN DÍA A DÍA)
+/// ========================================================
+class AnnouncementModel {
+  final String id;
+  final String plantId; // "ALL" o ID de planta
+  final String tipo; // Visita, Auditoria, Parada, Otro
+  final String titulo;
+  final String mensaje;
+  final String dias; // Ej: "1,2,3,4,5"
+  final String creadoPor;
+  final String creadoPorRol;
+  final DateTime createdAt;
+
+  const AnnouncementModel({
+    required this.id,
+    required this.plantId,
+    required this.tipo,
+    required this.titulo,
+    this.mensaje = '',
+    this.dias = '1,2,3,4,5',
+    this.creadoPor = '',
+    this.creadoPorRol = '',
+    required this.createdAt,
+  });
+
+  bool appliesToDay(int day) {
+    if (day == 0) return true;
+    final list = dias.split(',').map((e) => int.tryParse(e.trim())).whereType<int>();
+    return list.contains(day);
+  }
+
+  Map<String, dynamic> toMap() => {
+        'id': id,
+        'plantId': plantId,
+        'tipo': tipo,
+        'titulo': titulo,
+        'mensaje': mensaje,
+        'dias': dias,
+        'creadoPor': creadoPor,
+        'creadoPorRol': creadoPorRol,
+        'createdAt': createdAt.toIso8601String(),
+      };
+
+  factory AnnouncementModel.fromMap(Map<String, dynamic> map) {
+    return AnnouncementModel(
+      id: map['id']?.toString() ?? '',
+      plantId: map['plantId']?.toString() ?? 'ALL',
+      tipo: map['tipo']?.toString() ?? 'Otro',
+      titulo: map['titulo']?.toString() ?? '',
+      mensaje: map['mensaje']?.toString() ?? '',
+      dias: map['dias']?.toString() ?? '1,2,3,4,5',
+      creadoPor: map['creadoPor']?.toString() ?? '',
+      creadoPorRol: map['creadoPorRol']?.toString() ?? '',
+      createdAt: map['createdAt'] != null
+          ? DateTime.tryParse(map['createdAt'].toString())?.toLocal() ?? DateTime.now()
+          : DateTime.now(),
+    );
+  }
+}

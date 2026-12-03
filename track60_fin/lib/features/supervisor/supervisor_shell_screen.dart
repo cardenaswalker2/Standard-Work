@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../core/widgets/action_plan_dialog.dart';
+import '../../core/widgets/announcement_widgets.dart';
 import '../../core/widgets/activity_execution_modal.dart';
 import '../../core/widgets/activity_subtasks_modal.dart';
 import '../../core/widgets/collaborator_profile_modal.dart';
@@ -899,6 +900,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
               children: [
+                AnnouncementBannerStrip(dayFilter: _myDayFilter, allowManage: false),
                 if (filtered.isEmpty)
                   Container(
                     padding: const EdgeInsets.all(36),

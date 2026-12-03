@@ -12,6 +12,7 @@ import '../login/login_screen.dart';
 import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
 import '../../core/widgets/notifications_sheet.dart';
+import '../../core/widgets/announcement_widgets.dart';
 
 class PlantAdminShellScreen extends StatefulWidget {
   const PlantAdminShellScreen({super.key});
@@ -3199,6 +3200,10 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                       ],
                     ),
                   ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: AnnouncementBannerStrip(dayFilter: _dayFilter, allowManage: true),
+                  ),
                   Expanded(
                     child: groups.isEmpty
                         ? Center(
@@ -3294,7 +3299,11 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
               top: false,
               child: FloatingActionButton.extended(
                 heroTag: 'plant_admin_create_act_fab',
-                onPressed: () => _openCreateActivityModal(context),
+                onPressed: () => showCreateChoiceSheet(
+                  context,
+                  onCreateActivity: () => _openCreateActivityModal(context),
+                  onCreateAnnouncement: () => CreateAnnouncementDialog.show(context, isSuperAdmin: false),
+                ),
                 backgroundColor: const Color(0xFF002F6C),
                 foregroundColor: Colors.white,
                 elevation: 6,
