@@ -32,7 +32,8 @@ public class SubtaskExecutionController {
         if (instanceId != null && !instanceId.isBlank()) {
             return ApiResponse.ok(repository.findByInstanceId(instanceId.trim()));
         }
-        boolean isSuper = "superadmin".equalsIgnoreCase(current.getRol()) || "ultra_admin".equalsIgnoreCase(current.getRol());
+        boolean isSuper = "superadmin".equalsIgnoreCase(current.getRol())
+                || "ultra_admin".equalsIgnoreCase(current.getRol());
         if (isSuper && (plantId == null || plantId.isBlank() || "ALL".equalsIgnoreCase(plantId))) {
             return ApiResponse.ok(repository.findAllByOrderByFechaReporteDesc());
         }
@@ -57,7 +58,8 @@ public class SubtaskExecutionController {
                         .build());
 
         doc.setActivityId(req.getActivityId());
-        doc.setPlantId(req.getPlantId() != null && !req.getPlantId().isBlank() ? req.getPlantId() : current.getPlantId());
+        doc.setPlantId(
+                req.getPlantId() != null && !req.getPlantId().isBlank() ? req.getPlantId() : current.getPlantId());
         doc.setUserId(current.getUserId());
         doc.setReportada(true);
         doc.setCompletada(true);
@@ -76,10 +78,6 @@ public class SubtaskExecutionController {
             List<SubtaskExecutionDocument> all = repository.findByInstanceId(instId);
             int reportedCount = (int) all.stream().filter(SubtaskExecutionDocument::isReportada).count();
             inst.setSubtasksReported(reportedCount);
-            if (inst.getSubtasksTotal() > 0 && reportedCount >= inst.getSubtasksTotal()) {
-                inst.setDone(true);
-                inst.setState("Reportada");
-            }
             instanceRepository.save(inst);
         });
 

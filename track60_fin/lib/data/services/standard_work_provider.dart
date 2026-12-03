@@ -2335,14 +2335,7 @@ class StandardWorkProvider with ChangeNotifier {
     );
 
     await _db.saveSubtaskExecution(exec);
-
-    // Verificar si todas las subtareas fueron reportadas para marcar la instancia como reportada
-    final executions = await _db.getSubtaskExecutionsForInstance(instanceId);
     final instance = _instances.firstWhere((i) => i.id == instanceId);
-
-    if (executions.length >= instance.subtasksTotal && instance.subtasksTotal > 0) {
-      await _db.updateInstanceStatus(instanceId, true, state: 'Reportada');
-    }
 
     if (await _hasCloudToken()) {
       try {
