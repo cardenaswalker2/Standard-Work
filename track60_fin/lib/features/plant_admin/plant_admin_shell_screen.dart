@@ -13,6 +13,7 @@ import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
 import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
+import '../../core/widgets/meeting_record_dialog.dart';
 
 class PlantAdminShellScreen extends StatefulWidget {
   const PlantAdminShellScreen({super.key});
@@ -2117,6 +2118,10 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   final _planGuiaCtrl = TextEditingController(
     text: 'Hallazgo · Causa Raíz · Acción Correctiva · Responsable · Fecha Compromiso',
   );
+  final _meetParticipantesCtrl = TextEditingController();
+  final _meetObservacionesCtrl = TextEditingController();
+  final _meetCompromisosCtrl = TextEditingController();
+  final _meetResponsablesCtrl = TextEditingController();
   String? _selectedOperatorId;
   String _activitySearch = '';
   bool _showActivitySearch = false;
@@ -2328,9 +2333,22 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
     }
 
     final provider = Provider.of<StandardWorkProvider>(context, listen: false);
-    final planCriteria = _requierePlanAccion
+    final basePlanCriteria = _requierePlanAccion
         ? 'Plantilla Plan ($_planTemplate): ${_planGuiaCtrl.text.trim()}'
         : '';
+    final isMeetingMode = _tipoActividad == 'registro';
+    final planCriteria = isMeetingMode
+        ? MeetingPrefillData.encode(
+            data: MeetingPrefillData(
+              participantes: _meetParticipantesCtrl.text,
+              observaciones: _meetObservacionesCtrl.text,
+              compromisos: _meetCompromisosCtrl.text,
+              responsables: _meetResponsablesCtrl.text,
+            ),
+            baseCriteria: basePlanCriteria,
+          )
+        : basePlanCriteria;
+    final effectiveSubtasks = isMeetingMode ? <ActivitySubtaskModel>[] : _subtasks;
 
     if (_editingActivity != null) {
       await provider.updateActivityGroup(
@@ -2350,7 +2368,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
         days: _selectedDays.toList()..sort(),
         targetPlantId: provider.currentUser?.plantId,
         targetUserId: _selectedOperatorId ?? 'ALL',
-        subtasks: _subtasks,
+        subtasks: effectiveSubtasks,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2398,7 +2416,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       timeEnd: _horaFinCtrl.text.trim(),
       fija: _fija,
       dias: (_selectedDays.toList()..sort()).join(','),
-      subtasks: _subtasks,
+      subtasks: effectiveSubtasks,
       tipoActividad: _tipoActividad,
       requierePlanAccion: _requierePlanAccion || _planAccionObligatorio,
       planAccionObligatorio: _planAccionObligatorio,
@@ -2437,6 +2455,11 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       _requierePlanAccion = editingActivity.requierePlanAccion || editingActivity.planAccionObligatorio;
       _planAccionObligatorio = editingActivity.planAccionObligatorio;
       _selectedOperatorId = editingActivity.userId;
+      final prefill = MeetingPrefillData.decode(editingActivity.criteriosCumplimiento);
+      _meetParticipantesCtrl.text = prefill.participantes;
+      _meetObservacionesCtrl.text = prefill.observaciones;
+      _meetCompromisosCtrl.text = prefill.compromisos;
+      _meetResponsablesCtrl.text = prefill.responsables;
       final sameGroup = prov.instances.where((i) => i.activityId == editingActivity.activityId).toList();
       if (sameGroup.isNotEmpty) {
         _selectedDays
@@ -2450,6 +2473,10 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
     } else {
       _nombreCtrl.clear();
       _descCtrl.clear();
+      _meetParticipantesCtrl.clear();
+      _meetObservacionesCtrl.clear();
+      _meetCompromisosCtrl.clear();
+      _meetResponsablesCtrl.clear();
       _requierePlanAccion = false;
       _planAccionObligatorio = false;
       _subtasks.clear();
@@ -2814,10 +2841,68 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                         ..._buildPlantAccordionStep(
                           stepIndex: 2,
                           setSheetState: setSheetState,
-                          title: '3. Subtareas y Envío',
-                          summary: '${_subtasks.length} paso(s) configurados',
+                          title: _tipoActividad == 'registro' ? '3. Datos de Reunión y Envío' : '3. Subtareas y Envío',
+                          summary: _tipoActividad == 'registro'
+                              ? 'Campos precargados del acta de reunión'
+                              : '${_subtasks.length} paso(s) configurados',
                           isCompleted: false,
                           children: [
+                          if (_tipoActividad == 'registro') ...[
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEFF6FF),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFBFDBFE)),
+                              ),
+                              child: const Row(
+                                children: [
+                                  Icon(Icons.groups_rounded, color: Color(0xFF002F6C), size: 20),
+                                  SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'Pre-configura opcionalmente los campos que verá el responsable al abrir el Registro / Reunión:',
+                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF002F6C)),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 12),
+                            TextField(
+                              controller: _meetParticipantesCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Participantes / Asistentes esperados (opcional)',
+                                prefixIcon: Icon(Icons.group_rounded, size: 18),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _meetObservacionesCtrl,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Agenda, notas u observaciones iniciales (opcional)',
+                                prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _meetCompromisosCtrl,
+                              maxLines: 2,
+                              decoration: const InputDecoration(
+                                labelText: 'Compromisos base o acuerdos esperados (opcional)',
+                                prefixIcon: Icon(Icons.check_circle_outline_rounded, size: 18),
+                              ),
+                            ),
+                            const SizedBox(height: 10),
+                            TextField(
+                              controller: _meetResponsablesCtrl,
+                              decoration: const InputDecoration(
+                                labelText: 'Responsables de cumplimiento (opcional)',
+                                prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+                              ),
+                            ),
+                          ] else ...[
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -2866,6 +2951,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                 );
                               },
                             ),
+                          ],
                           const SizedBox(height: 20),
                           Row(
                             children: [
@@ -3253,35 +3339,50 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                           ],
                         ),
                         const SizedBox(height: 6),
-                        SingleChildScrollView(
-                          scrollDirection: Axis.horizontal,
-                          child: Row(
-                            children: const [
-                              {'d': 0, 'l': 'Todos'},
-                              {'d': 1, 'l': 'Lun'},
-                              {'d': 2, 'l': 'Mar'},
-                              {'d': 3, 'l': 'Mié'},
-                              {'d': 4, 'l': 'Jue'},
-                              {'d': 5, 'l': 'Vie'},
-                              {'d': 6, 'l': 'Sáb'},
-                            ].map((item) {
-                              final d = item['d'] as int;
-                              final label = item['l'] as String;
-                              final sel = _dayFilter == d;
-                              return Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                  selected: sel,
-                                  selectedColor: const Color(0xFF002F6C),
-                                  backgroundColor: Colors.white,
-                                  visualDensity: VisualDensity.compact,
-                                  side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                                  onSelected: (_) => setState(() => _dayFilter = d),
+                        Row(
+                          children: const [
+                            {'d': 0, 'l': 'Todos'},
+                            {'d': 1, 'l': 'Lun'},
+                            {'d': 2, 'l': 'Mar'},
+                            {'d': 3, 'l': 'Mié'},
+                            {'d': 4, 'l': 'Jue'},
+                            {'d': 5, 'l': 'Vie'},
+                            {'d': 6, 'l': 'Sáb'},
+                          ].map((item) {
+                            final d = item['d'] as int;
+                            final label = item['l'] as String;
+                            final sel = _dayFilter == d;
+                            return Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.symmetric(horizontal: 2),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(9),
+                                  onTap: () => setState(() => _dayFilter = d),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+                                    alignment: Alignment.center,
+                                    decoration: BoxDecoration(
+                                      color: sel ? const Color(0xFF002F6C) : Colors.white,
+                                      borderRadius: BorderRadius.circular(9),
+                                      border: Border.all(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w700,
+                                          color: sel ? Colors.white : const Color(0xFF1D1D1F),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              );
-                            }).toList(),
-                          ),
+                              ),
+                            );
+                          }).toList(),
                         ),
                       ],
                     ),

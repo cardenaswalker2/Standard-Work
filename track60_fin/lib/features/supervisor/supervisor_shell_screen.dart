@@ -950,15 +950,12 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
-                    for (final entry in _kSupDayNames.entries)
-                      _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
-                  ],
-                ),
+              Row(
+                children: [
+                  _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                  for (final entry in _kSupDayNames.entries)
+                    _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                ],
               ),
             ],
           ),
@@ -995,15 +992,34 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   Widget _dayFilterChip(int day, String label, int current, ValueChanged<int> onTap) {
     final selected = day == current;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kSupText)),
-        selected: selected,
-        selectedColor: _kSupNavy,
-        backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? _kSupNavy : _kSupBorder),
-        onSelected: (_) => onTap(day),
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => onTap(day),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _kSupNavy : Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: selected ? _kSupNavy : _kSupBorder),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : _kSupText,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

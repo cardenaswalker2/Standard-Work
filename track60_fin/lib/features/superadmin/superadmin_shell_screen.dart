@@ -13,6 +13,7 @@ import '../../core/widgets/track60_charts.dart';
 import '../../core/widgets/templates_modal.dart';
 import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
+import '../../core/widgets/meeting_record_dialog.dart';
 
 class SuperAdminShellScreen extends StatefulWidget {
   const SuperAdminShellScreen({super.key});
@@ -3598,33 +3599,48 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
                       ],
                     ),
                     const SizedBox(height: 6),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: [
-                          (0, 'Todos'),
-                          (1, 'Lun'),
-                          (2, 'Mar'),
-                          (3, 'Mié'),
-                          (4, 'Jue'),
-                          (5, 'Vie'),
-                          (6, 'Sáb'),
-                        ].map((d) {
-                          final sel = _dayFilter == d.$1;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(d.$2, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                              selected: sel,
-                              selectedColor: const Color(0xFF002F6C),
-                              backgroundColor: Colors.white,
-                              visualDensity: VisualDensity.compact,
-                              side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                              onSelected: (_) => setState(() => _dayFilter = d.$1),
+                    Row(
+                      children: [
+                        (0, 'Todos'),
+                        (1, 'Lun'),
+                        (2, 'Mar'),
+                        (3, 'Mié'),
+                        (4, 'Jue'),
+                        (5, 'Vie'),
+                        (6, 'Sáb'),
+                      ].map((d) {
+                        final sel = _dayFilter == d.$1;
+                        return Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 2),
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(9),
+                              onTap: () => setState(() => _dayFilter = d.$1),
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  color: sel ? const Color(0xFF002F6C) : Colors.white,
+                                  borderRadius: BorderRadius.circular(9),
+                                  border: Border.all(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                ),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    d.$2,
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w700,
+                                      color: sel ? Colors.white : const Color(0xFF1D1D1F),
+                                    ),
+                                  ),
+                                ),
+                              ),
                             ),
-                          );
-                        }).toList(),
-                      ),
+                          ),
+                        );
+                      }).toList(),
                     ),
                   ],
                 ),
@@ -4387,6 +4403,10 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
   bool _incluyeReunion = false;
   final _reunionHoraCtrl = TextEditingController(text: '08:00 AM');
   String _reunionLugar = 'Sala de Planta';
+  final _meetParticipantesCtrl = TextEditingController();
+  final _meetObservacionesCtrl = TextEditingController();
+  final _meetCompromisosCtrl = TextEditingController();
+  final _meetResponsablesCtrl = TextEditingController();
   bool _planAccionObligatorio = false;
   bool _requierePlanAccion = false;
   String _planTemplate = 'Estándar 5W1H';
@@ -4415,6 +4435,11 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
       _tipoActividad = e.tipoActividad;
       _requierePlanAccion = e.requierePlanAccion || e.planAccionObligatorio;
       _planAccionObligatorio = e.planAccionObligatorio;
+      final prefill = MeetingPrefillData.decode(e.criteriosCumplimiento);
+      _meetParticipantesCtrl.text = prefill.participantes;
+      _meetObservacionesCtrl.text = prefill.observaciones;
+      _meetCompromisosCtrl.text = prefill.compromisos;
+      _meetResponsablesCtrl.text = prefill.responsables;
       WidgetsBinding.instance.addPostFrameCallback((_) async {
         if (!mounted) return;
         final prov = context.read<StandardWorkProvider>();
@@ -4683,9 +4708,21 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
     final fullDesc = isMeetingMode
         ? '${baseDesc.isNotEmpty ? "$baseDesc\n" : ""}[REUNIÓN PROGRAMADA: ${_reunionHoraCtrl.text.trim()} · $_reunionLugar]'
         : baseDesc;
-    final planCriteria = _requierePlanAccion
+    final basePlanCriteria = _requierePlanAccion
         ? 'Plantilla Plan ($_planTemplate): ${_planGuiaCtrl.text.trim()}'
         : '';
+    final planCriteria = isMeetingMode
+        ? MeetingPrefillData.encode(
+            data: MeetingPrefillData(
+              participantes: _meetParticipantesCtrl.text,
+              observaciones: _meetObservacionesCtrl.text,
+              compromisos: _meetCompromisosCtrl.text,
+              responsables: _meetResponsablesCtrl.text,
+            ),
+            baseCriteria: basePlanCriteria,
+          )
+        : basePlanCriteria;
+    final effectiveSubtasks = isMeetingMode ? <ActivitySubtaskModel>[] : _subtasks;
 
     try {
       if (widget.editingActivity != null) {
@@ -4706,7 +4743,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
           days: _selectedDays.toList()..sort(),
           targetPlantId: _targetPlanta,
           targetUserId: _targetUserId,
-          subtasks: _subtasks,
+          subtasks: effectiveSubtasks,
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -4730,7 +4767,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
         fija: _fija,
         dias: sortedDays,
         prioridad: _prioridad,
-        subtasks: _subtasks,
+        subtasks: effectiveSubtasks,
         tipoActividad: _tipoActividad,
         requierePlanAccion: _requierePlanAccion || _planAccionObligatorio,
         planAccionObligatorio: _planAccionObligatorio,
@@ -5400,7 +5437,12 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                             padding: const EdgeInsets.symmetric(vertical: 14),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: const Text('Siguiente: Subtareas →', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                          child: Text(
+                            _tipoActividad == 'registro'
+                                ? 'Siguiente: Datos de Reunión →'
+                                : 'Siguiente: Subtareas →',
+                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                          ),
                         ),
                       ),
                     ],
@@ -5409,11 +5451,69 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                 const SizedBox(height: 10),
                 ..._buildAccordionStep(
                   stepIndex: 2,
-                  title: '3. Subtareas y Envío',
-                  summary: '${_subtasks.length} paso(s) configurados',
+                  title: _tipoActividad == 'registro' ? '3. Datos de Reunión y Envío' : '3. Subtareas y Envío',
+                  summary: _tipoActividad == 'registro'
+                      ? 'Campos precargados del acta de reunión'
+                      : '${_subtasks.length} paso(s) configurados',
                   isCompleted: false,
                   children: [
-                  // PASO 3: SUBTAREAS Y REQUISITOS (DISPONIBLE PARA EJECUCIÓN Y REGISTRO/REUNIÓN)
+                  if (_tipoActividad == 'registro') ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.groups_rounded, color: Color(0xFF002F6C), size: 20),
+                          SizedBox(width: 10),
+                          Expanded(
+                            child: Text(
+                              'Pre-configura opcionalmente los campos que verá el responsable al abrir el Registro / Reunión:',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF002F6C)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _meetParticipantesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Participantes / Asistentes esperados (opcional)',
+                        prefixIcon: Icon(Icons.group_rounded, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _meetObservacionesCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Agenda, notas u observaciones iniciales (opcional)',
+                        prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _meetCompromisosCtrl,
+                      maxLines: 2,
+                      decoration: const InputDecoration(
+                        labelText: 'Compromisos base o acuerdos esperados (opcional)',
+                        prefixIcon: Icon(Icons.check_circle_outline_rounded, size: 18),
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    TextField(
+                      controller: _meetResponsablesCtrl,
+                      decoration: const InputDecoration(
+                        labelText: 'Responsables de cumplimiento (opcional)',
+                        prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
+                      ),
+                    ),
+                  ] else ...[
+                  // PASO 3: SUBTAREAS Y REQUISITOS (EJECUCIÓN OPERATIVA)
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
@@ -5427,9 +5527,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            _tipoActividad == 'registro'
-                                ? 'Puntos de agenda, asistencia o entregables de la Reunión (${_subtasks.length} pasos)'
-                                : 'Checklist operativo paso a paso (${_subtasks.length} pasos)',
+                            'Checklist operativo paso a paso (${_subtasks.length} pasos)',
                             style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF002F6C)),
                           ),
                         ),
@@ -5540,6 +5638,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                         );
                       },
                     ),
+                  ],
                   const SizedBox(height: 22),
                   Row(
                     children: [

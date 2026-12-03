@@ -574,14 +574,11 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  children: [
-                    _dayChip(0, 'Todos'),
-                    for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
-                  ],
-                ),
+              Row(
+                children: [
+                  _dayChip(0, 'Todos'),
+                  for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
+                ],
               ),
             ],
           ),
@@ -618,15 +615,34 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
   Widget _dayChip(int day, String label) {
     final selected = _dayFilter == day;
-    return Padding(
-      padding: const EdgeInsets.only(right: 6),
-      child: ChoiceChip(
-        label: Text(label, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kOpText)),
-        selected: selected,
-        selectedColor: _kOpNavy,
-        backgroundColor: Colors.white,
-        side: BorderSide(color: selected ? _kOpNavy : _kOpBorder),
-        onSelected: (_) => setState(() => _dayFilter = day),
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 2),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(9),
+          onTap: () => setState(() => _dayFilter = day),
+          child: Container(
+            padding: const EdgeInsets.symmetric(vertical: 7, horizontal: 2),
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: selected ? _kOpNavy : Colors.white,
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: selected ? _kOpNavy : _kOpBorder),
+            ),
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: selected ? Colors.white : _kOpText,
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

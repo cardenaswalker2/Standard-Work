@@ -2481,7 +2481,17 @@ class StandardWorkProvider with ChangeNotifier {
     );
 
     await _db.insertMeetingRecord(record);
-    await _db.updateInstanceStatus(instanceId, true, state: 'Reportada', obs: 'Registro informativo diligenciado: $titulo');
+    final obsSummary = 'Registro: $titulo${participantes.isNotEmpty ? " · Asistentes: $participantes" : ""}';
+    await _db.updateInstanceStatus(instanceId, true, state: 'Reportada', obs: obsSummary);
+    try {
+      final rId = _remoteInstanceIds[instanceId];
+      if (rId != null && await _hasCloudToken()) {
+        final query = '?observaciones=${Uri.encodeComponent(obsSummary)}';
+        await ApiClient.instance.patch('/activities/instances/$rId/complete$query');
+      }
+    } catch (e) {
+      debugPrint('Error completando instancia registro cloud: $e');
+    }
 
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,
