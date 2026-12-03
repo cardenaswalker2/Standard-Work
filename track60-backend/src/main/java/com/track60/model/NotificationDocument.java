@@ -10,6 +10,8 @@ import org.springframework.data.mongodb.core.index.CompoundIndex;
 import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 
 @Data
 @Builder
@@ -30,6 +32,12 @@ public class NotificationDocument {
 
     @Builder.Default
     private boolean leida = false;
+
+    @Builder.Default
+    private Set<String> readByUserIds = new HashSet<>();
+
+    @Builder.Default
+    private Set<String> dismissedByUserIds = new HashSet<>();
 
     @CreatedDate
     private Instant createdAt;

@@ -10,6 +10,8 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 
 @RestController
@@ -24,8 +26,102 @@ public class NotificationController {
     @GetMapping
     public ApiResponse<List<NotificationDocument>> list() {
         var current = scope.currentUser();
-        return ApiResponse.ok(repository.findByTargetUserIdInOrderByCreatedAtDesc(
-                List.of("ALL", current.getUserId())));
+        String uid = current.getUserId();
+        List<NotificationDocument> docs = repository.findByTargetUserIdInOrderByCreatedAtDesc(
+                List.of("ALL", uid));
+        List<NotificationDocument> visible = new ArrayList<>();
+        for (NotificationDocument doc : docs) {
+            if (doc.getDismissedByUserIds() != null && doc.getDismissedByUserIds().contains(uid)) {
+                continue;
+            }
+            boolean isReadForUser = doc.isLeida()
+                    || (doc.getReadByUserIds() != null && doc.getReadByUserIds().contains(uid));
+            doc.setLeida(isReadForUser);
+            visible.add(doc);
+        }
+        return ApiResponse.ok(visible);
+    }
+
+    @PatchMapping("/{id}/read")
+    public ApiResponse<Void> markRead(@PathVariable String id) {
+        var current = scope.currentUser();
+        String uid = current.getUserId();
+        NotificationDocument doc = repository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Notificación no encontrada"));
+        if (doc.getReadByUserIds() == null) {
+            doc.setReadByUserIds(new HashSet<>());
+        }
+        doc.getReadByUserIds().add(uid);
+        if (uid.equals(doc.getTargetUserId())) {
+            doc.setLeida(true);
+        }
+        repository.save(doc);
+        return ApiResponse.ok(null, "Notificación marcada como leída");
+    }
+
+    @PatchMapping("/read-all")
+    public ApiResponse<Void> markAllRead() {
+        var current = scope.currentUser();
+        String uid = current.getUserId();
+        List<NotificationDocument> docs = repository.findByTargetUserIdInOrderByCreatedAtDesc(
+                List.of("ALL", uid));
+        List<NotificationDocument> toSave = new ArrayList<>();
+        for (NotificationDocument doc : docs) {
+            if (doc.getReadByUserIds() == null) {
+                doc.setReadByUserIds(new HashSet<>());
+            }
+            boolean changed = doc.getReadByUserIds().add(uid);
+            if (uid.equals(doc.getTargetUserId()) && !doc.isLeida()) {
+                doc.setLeida(true);
+                changed = true;
+            }
+            if (changed) {
+                toSave.add(doc);
+            }
+        }
+        if (!toSave.isEmpty()) {
+            repository.saveAll(toSave);
+        }
+        return ApiResponse.ok(null, "Todas las notificaciones marcadas como leídas");
+    }
+
+    @PatchMapping("/dismiss-read")
+    public ApiResponse<Void> dismissRead() {
+        var current = scope.currentUser();
+        String uid = current.getUserId();
+        List<NotificationDocument> docs = repository.findByTargetUserIdInOrderByCreatedAtDesc(
+                List.of("ALL", uid));
+        List<NotificationDocument> toSave = new ArrayList<>();
+        for (NotificationDocument doc : docs) {
+            boolean isReadForUser = doc.isLeida()
+                    || (doc.getReadByUserIds() != null && doc.getReadByUserIds().contains(uid));
+            if (!isReadForUser) continue;
+            if (doc.getDismissedByUserIds() == null) {
+                doc.setDismissedByUserIds(new HashSet<>());
+            }
+            if (doc.getDismissedByUserIds().add(uid)) {
+                toSave.add(doc);
+            }
+        }
+        if (!toSave.isEmpty()) {
+            repository.saveAll(toSave);
+        }
+        return ApiResponse.ok(null, "Notificaciones leídas ocultadas");
+    }
+
+    @PatchMapping("/{id}/dismiss")
+    public ApiResponse<Void> dismiss(@PathVariable String id) {
+        var current = scope.currentUser();
+        String uid = current.getUserId();
+        NotificationDocument doc = repository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Notificación no encontrada"));
+        if (doc.getDismissedByUserIds() == null) {
+            doc.setDismissedByUserIds(new HashSet<>());
+        }
+        if (doc.getDismissedByUserIds().add(uid)) {
+            repository.save(doc);
+        }
+        return ApiResponse.ok(null, "Notificación ocultada");
     }
 
     @PostMapping

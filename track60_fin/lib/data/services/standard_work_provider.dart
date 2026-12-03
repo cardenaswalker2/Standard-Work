@@ -2702,6 +2702,15 @@ class StandardWorkProvider with ChangeNotifier {
     }).toList();
     await SafePrefs.instance.setStringList('track60_read_notif_keys', readSet.toList());
     notifyListeners();
+
+    final rId = _remoteNotificationIds[id];
+    if (rId != null && await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.patch('/notifications/$rId/read');
+      } catch (e) {
+        debugPrint('Error marcando notificación leída cloud: $e');
+      }
+    }
   }
 
   Future<void> markAllNotificationsAsRead() async {
@@ -2723,6 +2732,14 @@ class StandardWorkProvider with ChangeNotifier {
     }).toList();
     await SafePrefs.instance.setStringList('track60_read_notif_keys', readSet.toList());
     notifyListeners();
+
+    if (await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.patch('/notifications/read-all');
+      } catch (e) {
+        debugPrint('Error marcando todas las notificaciones leídas cloud: $e');
+      }
+    }
   }
 
   final Map<int, String> _remoteNotificationIds = {};
@@ -2776,6 +2793,55 @@ class StandardWorkProvider with ChangeNotifier {
     await refreshData();
   }
 
+  /// Edita un anuncio corporativo o de planta existente
+  Future<void> updateAnnouncement({
+    required String id,
+    required String plantId,
+    required String tipo,
+    required String titulo,
+    required String mensaje,
+    required String dias,
+  }) async {
+    if (_currentUser == null) return;
+    final resolvedPlant = (_currentUser!.isSuperAdmin || _currentUser!.isUltraAdmin)
+        ? plantId
+        : _currentUser!.plantId;
+    if (await _hasCloudToken() && !id.startsWith('local_')) {
+      final res = await ApiClient.instance.put('/announcements/$id', {
+        'plantId': resolvedPlant,
+        'tipo': tipo,
+        'titulo': titulo,
+        'mensaje': mensaje,
+        'dias': dias,
+      });
+      if (res is Map) {
+        final updated = AnnouncementModel.fromMap(Map<String, dynamic>.from(res));
+        final idx = _dailyAnnouncements.indexWhere((a) => a.id == id);
+        if (idx != -1) {
+          _dailyAnnouncements[idx] = updated;
+        }
+      }
+    } else {
+      final idx = _dailyAnnouncements.indexWhere((a) => a.id == id);
+      if (idx != -1) {
+        final old = _dailyAnnouncements[idx];
+        _dailyAnnouncements[idx] = AnnouncementModel(
+          id: old.id,
+          plantId: resolvedPlant,
+          tipo: tipo,
+          titulo: titulo,
+          mensaje: mensaje,
+          dias: dias,
+          creadoPor: old.creadoPor,
+          creadoPorRol: old.creadoPorRol,
+          createdAt: old.createdAt,
+        );
+      }
+    }
+    notifyListeners();
+    await refreshData();
+  }
+
   Future<void> deleteAnnouncement(String id) async {
     if (await _hasCloudToken() && !id.startsWith('local_')) {
       await ApiClient.instance.delete('/announcements/$id');
@@ -2784,12 +2850,16 @@ class StandardWorkProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Elimina una notificación definitivamente de MongoDB Atlas (Super/Ultra Admin) y de la lista local
+  /// Elimina una notificación definitivamente de MongoDB Atlas (Super/Ultra Admin) o la oculta para el usuario actual
   Future<void> deleteCloudNotification(NotificationModel notif) async {
     final rId = notif.id != null ? _remoteNotificationIds[notif.id!] : null;
     if (rId != null && await _hasCloudToken()) {
       try {
-        await ApiClient.instance.delete('/notifications/$rId');
+        if (_currentUser?.isSuperAdmin == true || _currentUser?.isUltraAdmin == true) {
+          await ApiClient.instance.delete('/notifications/$rId');
+        } else {
+          await ApiClient.instance.patch('/notifications/$rId/dismiss');
+        }
       } catch (e) {
         debugPrint('Error eliminando notificación cloud: $e');
       }
@@ -2811,6 +2881,14 @@ class StandardWorkProvider with ChangeNotifier {
     await SafePrefs.instance.setStringList('track60_dismissed_notif_keys', dismissedSet.toList());
     _notifications = _notifications.where((n) => !n.isRead).toList();
     notifyListeners();
+
+    if (await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.patch('/notifications/dismiss-read');
+      } catch (e) {
+        debugPrint('Error ocultando notificaciones leídas cloud: $e');
+      }
+    }
   }
 
   // --- REGLA 10 TAREAS: CONTEO DIARIO ---

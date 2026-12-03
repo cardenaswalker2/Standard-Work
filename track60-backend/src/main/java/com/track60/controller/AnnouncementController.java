@@ -55,6 +55,35 @@ public class AnnouncementController {
         return ApiResponse.ok(repository.save(doc), "Anuncio publicado");
     }
 
+    @PutMapping("/{id}")
+    public ApiResponse<AnnouncementDocument> update(
+            @PathVariable String id,
+            @RequestBody CreateAnnouncementRequest req) {
+        scope.requireAdminOrSuperAdmin();
+        var current = scope.currentUser();
+        boolean isSuper = "superadmin".equalsIgnoreCase(current.getRol()) || "ultra_admin".equalsIgnoreCase(current.getRol());
+        AnnouncementDocument doc = repository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Anuncio no encontrado"));
+        if (!isSuper && !doc.getPlantId().equals(current.getPlantId())) {
+            throw ApiException.forbidden("Solo puedes editar anuncios de tu propia planta");
+        }
+        if (req.getTitulo() == null || req.getTitulo().isBlank()) {
+            throw ApiException.badRequest("El título del anuncio es obligatorio");
+        }
+        if (isSuper && req.getPlantId() != null && !req.getPlantId().isBlank()) {
+            doc.setPlantId(req.getPlantId().trim());
+        }
+        if (req.getTipo() != null && !req.getTipo().isBlank()) {
+            doc.setTipo(req.getTipo().trim());
+        }
+        doc.setTitulo(req.getTitulo().trim());
+        doc.setMensaje(req.getMensaje() != null ? req.getMensaje().trim() : "");
+        if (req.getDias() != null && !req.getDias().isBlank()) {
+            doc.setDias(req.getDias().trim());
+        }
+        return ApiResponse.ok(repository.save(doc), "Anuncio actualizado");
+    }
+
     @DeleteMapping("/{id}")
     public ApiResponse<Void> delete(@PathVariable String id) {
         scope.requireAdminOrSuperAdmin();
