@@ -1855,155 +1855,248 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
               decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kSupBorder)),
               child: const Center(child: Text('No hay actividades que coincidan con los filtros.', style: TextStyle(color: _kSupMuted))),
             )
-          else
-            ...list.map((inst) {
-              final isUnassigned = inst.userId.trim().isEmpty || inst.userId == 'UNASSIGNED';
-              final opName = isUnassigned ? 'Sin asignar' : (usersById[inst.userId]?.nombre ?? inst.userId);
-              final isLocked = _isSupFutureDay(inst.day) && !inst.done;
-              final accentColor = inst.done ? _kSupGreen : (isLocked ? const Color(0xFF94A3B8) : _kSupAmber);
-              final hasPendingValidation = reviewsByInstance.containsKey(inst.id);
-              final obsClean = (inst.observaciones ?? '').replaceAll(RegExp(r"\[Foto Evidencia:[^\]]+\]"), "📷 Foto adjunta").trim();
+          else ...[
+            // 1. Actividades asignadas, agrupadas por colaborador para evitar lista acumulada
+            ...() {
+              final assigned = list.where((i) => i.userId.trim().isNotEmpty && i.userId != 'UNASSIGNED').toList();
+              final Map<String, List<ActivityInstance>> byOp = {};
+              for (final inst in assigned) {
+                byOp.putIfAbsent(inst.userId, () => []).add(inst);
+              }
+              final opEntries = byOp.entries.toList()
+                ..sort((a, b) {
+                  final na = usersById[a.key]?.nombre ?? a.key;
+                  final nb = usersById[b.key]?.nombre ?? b.key;
+                  return na.compareTo(nb);
+                });
 
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 10),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => ActivityInspectionSheet.show(
-                    context,
-                    instance: inst,
-                    ownerName: opName,
-                  ).then((_) => _refreshAll()),
-                  child: Container(
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: hasPendingValidation ? _kSupBlue.withValues(alpha: 0.45) : _kSupBorder),
-                    ),
-                    child: IntrinsicHeight(
-                      child: Row(
-                        children: [
-                          Container(
-                            width: 4,
-                            decoration: BoxDecoration(
-                              color: accentColor,
-                              borderRadius: const BorderRadius.only(
-                                topLeft: Radius.circular(14),
-                                bottomLeft: Radius.circular(14),
+              return opEntries.map((entry) {
+                final opName = usersById[entry.key]?.nombre ?? entry.key;
+                final items = entry.value;
+                final opDone = items.where((i) => i.done).length;
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8, left: 2, right: 2),
+                        child: Row(
+                          children: [
+                            CircleAvatar(
+                              radius: 13,
+                              backgroundColor: _kSupNavy.withValues(alpha: 0.1),
+                              child: Text(
+                                opName.isNotEmpty ? opName[0].toUpperCase() : '?',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _kSupNavy),
                               ),
                             ),
-                          ),
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                              child: Row(
-                                children: [
-                                  Icon(
-                                    inst.done
-                                        ? Icons.check_circle_rounded
-                                        : (isLocked ? Icons.lock_outline_rounded : Icons.schedule_rounded),
-                                    color: accentColor,
-                                    size: 20,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: Column(
-                                      crossAxisAlignment: CrossAxisAlignment.start,
-                                      children: [
-                                        Text(
-                                          inst.nombre,
-                                          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _kSupText),
-                                        ),
-                                        const SizedBox(height: 2),
-                                        Row(
-                                          children: [
-                                            Icon(
-                                              isUnassigned ? Icons.person_off_outlined : Icons.person_outline_rounded,
-                                              size: 12,
-                                              color: isUnassigned ? _kSupAmber : _kSupMuted,
-                                            ),
-                                            const SizedBox(width: 4),
-                                            Flexible(
-                                              child: Text(
-                                                '$opName · ${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd}',
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isUnassigned ? const Color(0xFFB45309) : _kSupMuted,
-                                                  fontWeight: isUnassigned ? FontWeight.w600 : FontWeight.normal,
-                                                ),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                        if (inst.subtasksTotal > 0 || hasPendingValidation) ...[
-                                          const SizedBox(height: 5),
-                                          Wrap(
-                                            spacing: 6,
-                                            runSpacing: 4,
-                                            children: [
-                                              if (inst.subtasksTotal > 0)
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: inst.subtasksReported >= inst.subtasksTotal
-                                                        ? _kSupGreen.withValues(alpha: 0.1)
-                                                        : const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: Text(
-                                                    '${inst.subtasksReported}/${inst.subtasksTotal} pasos',
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.w700,
-                                                      color: inst.subtasksReported >= inst.subtasksTotal ? _kSupGreen : _kSupMuted,
-                                                    ),
-                                                  ),
-                                                ),
-                                              if (hasPendingValidation)
-                                                Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                                  decoration: BoxDecoration(
-                                                    color: _kSupBlue.withValues(alpha: 0.1),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: const Text(
-                                                    'Por validar',
-                                                    style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _kSupBlue),
-                                                  ),
-                                                ),
-                                            ],
-                                          ),
-                                        ],
-                                        if (obsClean.isNotEmpty)
-                                          Padding(
-                                            padding: const EdgeInsets.only(top: 4),
-                                            child: Text(
-                                              '💬 $obsClean',
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: const TextStyle(fontSize: 11, color: Color(0xFF002F6C), fontWeight: FontWeight.w600),
-                                            ),
-                                          ),
-                                      ],
-                                    ),
-                                  ),
-                                  const SizedBox(width: 8),
-                                  _buildStatusPill(inst),
-                                  const SizedBox(width: 4),
-                                  const Icon(Icons.chevron_right_rounded, size: 18, color: _kSupMuted),
-                                ],
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                opName,
+                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: _kSupText),
                               ),
                             ),
-                          ),
-                        ],
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: opDone == items.length ? _kSupGreen.withValues(alpha: 0.12) : const Color(0xFFF1F5F9),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Text(
+                                '$opDone/${items.length} completadas',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: opDone == items.length ? _kSupGreen : _kSupMuted,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
+                      ...items.map((inst) => _buildSeguimientoActivityCard(context, inst, usersById, reviewsByInstance)),
+                    ],
+                  ),
+                );
+              });
+            }(),
+
+            // 2. Actividades sin asignar separadas en acordeón para no ensuciar la vista principal
+            ...() {
+              final unassigned = list.where((i) => i.userId.trim().isEmpty || i.userId == 'UNASSIGNED').toList();
+              if (unassigned.isEmpty) return <Widget>[];
+              final hasAssigned = list.any((i) => i.userId.trim().isNotEmpty && i.userId != 'UNASSIGNED');
+              return [
+                Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: _kSupBorder),
+                  ),
+                  child: Theme(
+                    data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                    child: ExpansionTile(
+                      initiallyExpanded: !hasAssigned,
+                      tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                      childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                      leading: const Icon(Icons.person_off_outlined, size: 18, color: _kSupAmber),
+                      title: Text(
+                        'Actividades sin colaborador asignado (${unassigned.length})',
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _kSupText),
+                      ),
+                      subtitle: const Text(
+                        'Toca para ver o desplegar las rutinas pendientes de asignación',
+                        style: TextStyle(fontSize: 11, color: _kSupMuted),
+                      ),
+                      children: unassigned
+                          .map((inst) => _buildSeguimientoActivityCard(context, inst, usersById, reviewsByInstance))
+                          .toList(),
                     ),
                   ),
                 ),
-              );
-            }),
+              ];
+            }(),
+          ],
         ],
+      ),
+    );
+  }
+
+  Widget _buildSeguimientoActivityCard(
+    BuildContext context,
+    ActivityInstance inst,
+    Map<String, dynamic> usersById,
+    Map<int, List<SubtaskExecutionModel>> reviewsByInstance,
+  ) {
+    final isUnassigned = inst.userId.trim().isEmpty || inst.userId == 'UNASSIGNED';
+    final opName = isUnassigned ? 'Sin asignar' : (usersById[inst.userId]?.nombre ?? inst.userId);
+    final isLocked = _isSupFutureDay(inst.day) && !inst.done;
+    final accentColor = inst.done ? _kSupGreen : (isLocked ? const Color(0xFF94A3B8) : _kSupAmber);
+    final hasPendingValidation = reviewsByInstance.containsKey(inst.id);
+    final obsClean = (inst.observaciones ?? '').replaceAll(RegExp(r"\[Foto Evidencia:[^\]]+\]"), "📷 Foto adjunta").trim();
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(14),
+        onTap: () => ActivityInspectionSheet.show(
+          context,
+          instance: inst,
+          ownerName: opName,
+        ).then((_) => _refreshAll()),
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: hasPendingValidation ? _kSupBlue.withValues(alpha: 0.45) : _kSupBorder),
+          ),
+          child: IntrinsicHeight(
+            child: Row(
+              children: [
+                Container(
+                  width: 4,
+                  decoration: BoxDecoration(
+                    color: accentColor,
+                    borderRadius: const BorderRadius.only(
+                      topLeft: Radius.circular(14),
+                      bottomLeft: Radius.circular(14),
+                    ),
+                  ),
+                ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    child: Row(
+                      children: [
+                        Icon(
+                          inst.done
+                              ? Icons.check_circle_rounded
+                              : (isLocked ? Icons.lock_outline_rounded : Icons.schedule_rounded),
+                          color: accentColor,
+                          size: 20,
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                inst.nombre,
+                                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13, color: _kSupText),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · $opName',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: _kSupMuted),
+                              ),
+                              if (inst.subtasksTotal > 0 || hasPendingValidation) ...[
+                                const SizedBox(height: 5),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 4,
+                                  children: [
+                                    if (inst.subtasksTotal > 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: inst.subtasksReported >= inst.subtasksTotal
+                                              ? _kSupGreen.withValues(alpha: 0.1)
+                                              : const Color(0xFFF1F5F9),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '${inst.subtasksReported}/${inst.subtasksTotal} pasos',
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w700,
+                                            color: inst.subtasksReported >= inst.subtasksTotal ? _kSupGreen : _kSupMuted,
+                                          ),
+                                        ),
+                                      ),
+                                    if (hasPendingValidation)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: _kSupBlue.withValues(alpha: 0.1),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          'Por validar',
+                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _kSupBlue),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                              if (obsClean.isNotEmpty)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '💬 $obsClean',
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11, color: Color(0xFF002F6C), fontWeight: FontWeight.w600),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        _buildStatusPill(inst),
+                        const SizedBox(width: 4),
+                        const Icon(Icons.chevron_right_rounded, size: 18, color: _kSupMuted),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
