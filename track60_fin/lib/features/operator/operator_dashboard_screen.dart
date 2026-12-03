@@ -515,19 +515,43 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
               ],
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  PopupMenuButton<String>(
+                    initialValue: _statusFilter,
+                    onSelected: (v) => setState(() => _statusFilter = v),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'Todas', child: Text('Todas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      PopupMenuItem(value: 'Pendientes', child: Text('Pendientes', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      PopupMenuItem(value: 'Completadas', child: Text('Completadas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _statusFilter == 'Todas' ? Colors.white : _kOpBlue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _statusFilter == 'Todas' ? _kOpBorder : _kOpBlue),
+                      ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _dayChip(0, 'Todos'),
-                          for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
+                          Icon(Icons.filter_list_rounded, size: 15, color: _statusFilter == 'Todas' ? _kOpNavy : _kOpBlue),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Estado: $_statusFilter',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _statusFilter == 'Todas' ? _kOpText : _kOpBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _statusFilter == 'Todas' ? _kOpMuted : _kOpBlue),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
                   Material(
                     color: _showSearch || _searchQuery.isNotEmpty ? _kOpNavy : Colors.white,
                     borderRadius: BorderRadius.circular(10),
@@ -554,46 +578,14 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                 ],
               ),
               const SizedBox(height: 6),
-              Row(
-                children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
-                        children: ['Todas', 'Pendientes', 'Completadas'].map((lbl) {
-                          final selected = _statusFilter == lbl;
-                          return Padding(
-                            padding: const EdgeInsets.only(right: 6),
-                            child: ChoiceChip(
-                              label: Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kOpText)),
-                              selected: selected,
-                              selectedColor: _kOpBlue,
-                              backgroundColor: Colors.white,
-                              visualDensity: VisualDensity.compact,
-                              side: BorderSide(color: selected ? _kOpBlue : _kOpBorder),
-                              onSelected: (_) => setState(() => _statusFilter = lbl),
-                            ),
-                          );
-                        }).toList(),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 15), label: Text('Lista', style: TextStyle(fontSize: 10.5))),
-                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 15), label: Text('Horario', style: TextStyle(fontSize: 10.5))),
-                    ],
-                    selected: {_scheduleMode},
-                    onSelectionChanged: (s) => setState(() => _scheduleMode = s.first),
-                    style: ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kOpNavy : Colors.white),
-                      foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kOpText),
-                    ),
-                  ),
-                ],
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _dayChip(0, 'Todos'),
+                    for (final e in _kOpDayNames.entries) _dayChip(e.key, e.value),
+                  ],
+                ),
               ),
             ],
           ),
@@ -618,8 +610,6 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                       ],
                     ),
                   )
-                else if (_scheduleMode)
-                  ..._buildScheduleView(context, filtered)
                 else
                   ...filtered.map((item) => _buildActivityCard(context, provider, item)),
               ],
@@ -897,45 +887,61 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       onTap: () => _handleCompleteActivity(context, item),
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: st.bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: st.border, width: 1.4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: st.border, width: 1.3),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
+                Container(width: 4, height: 36, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(item.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kOpText)),
-                      const SizedBox(height: 2),
-                      Wrap(
-                        spacing: 6,
-                        runSpacing: 4,
-                        crossAxisAlignment: WrapCrossAlignment.center,
+                      Row(
                         children: [
-                          Text(
-                            '${_kOpDayNames[item.day] ?? ""} · ${item.timeStart}-${item.timeEnd} · ${item.area}',
-                            style: const TextStyle(fontSize: 11, color: _kOpMuted, fontWeight: FontWeight.w600),
+                          Expanded(
+                            child: Text(
+                              item.nombre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: _kOpText),
+                            ),
                           ),
+                          const SizedBox(width: 8),
+                          _buildStatusBadge(item),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_kOpDayNames[item.day] ?? ""} · ${item.timeStart}-${item.timeEnd} · ${item.area}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: _kOpMuted, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
                           Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.85),
+                              color: Colors.white.withValues(alpha: 0.9),
                               borderRadius: BorderRadius.circular(6),
                               border: Border.all(color: _kOpBorder),
                             ),
                             child: Text(
                               item.fija ? 'Fija' : 'Reprogramable',
-                              style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w700, color: _kOpNavy),
+                              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: _kOpNavy),
                             ),
                           ),
                         ],
@@ -943,15 +949,14 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                     ],
                   ),
                 ),
-                _buildStatusBadge(item),
               ],
             ),
             if (item.descripcion.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(item.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kOpText)),
+              const SizedBox(height: 6),
+              Text(item.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kOpText)),
             ],
             if (item.subtasksTotal > 0) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(
@@ -973,17 +978,6 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                 ],
               ),
             ],
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  item.done ? 'Toca para ver o deshacer' : 'Toca para registrar, subtareas o plan',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: st.accent.withValues(alpha: 0.85)),
-                ),
-                const Spacer(),
-                Icon(Icons.chevron_right_rounded, size: 16, color: st.accent),
-              ],
-            ),
           ],
         ),
       ),

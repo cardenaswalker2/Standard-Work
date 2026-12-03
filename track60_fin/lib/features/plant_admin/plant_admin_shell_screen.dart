@@ -2128,7 +2128,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   String _activitySearch = '';
   bool _showActivitySearch = false;
   int _dayFilter = 0; // 0 = Todos, 1..6 = L..S
-  bool _scheduleView = false;
+  String _activityStatusFilter = 'Todas';
   int _wizardStep = 0;
   ActivityInstance? _editingActivity;
 
@@ -3063,6 +3063,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
     final plantActivities = provider.instances.where((inst) {
       if (!userMap.containsKey(inst.userId)) return false;
       if (_dayFilter != 0 && inst.day != _dayFilter) return false;
+      if (_activityStatusFilter == 'Pendientes' && inst.done) return false;
+      if (_activityStatusFilter == 'Completadas' && !inst.done) return false;
       if (_activitySearch.isNotEmpty) {
         final q = _activitySearch.toLowerCase();
         final ownerName = (userMap[inst.userId]?.nombre ?? '').toLowerCase();
@@ -3124,18 +3126,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                       ),
                                     ),
                                   ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.all(3),
-                              decoration: BoxDecoration(color: const Color(0xFFE5E5EA), borderRadius: BorderRadius.circular(10)),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  _viewBtn(Icons.view_agenda_outlined, 'Lista', !_scheduleView, () => setState(() => _scheduleView = false)),
-                                  _viewBtn(Icons.calendar_view_day_rounded, 'Horario', _scheduleView, () => setState(() => _scheduleView = true)),
                                 ],
                               ),
                             ),
@@ -3207,40 +3197,43 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                         ],
                         const SizedBox(height: 8),
                         Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: SingleChildScrollView(
-                                scrollDirection: Axis.horizontal,
+                            PopupMenuButton<String>(
+                              initialValue: _activityStatusFilter,
+                              onSelected: (v) => setState(() => _activityStatusFilter = v),
+                              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                              itemBuilder: (_) => const [
+                                PopupMenuItem(value: 'Todas', child: Text('Todas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                PopupMenuItem(value: 'Pendientes', child: Text('Pendientes', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                                PopupMenuItem(value: 'Completadas', child: Text('Completadas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                              ],
+                              child: Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _activityStatusFilter == 'Todas' ? Colors.white : const Color(0xFF007AFF).withValues(alpha: 0.1),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: _activityStatusFilter == 'Todas' ? const Color(0xFFE5E5EA) : const Color(0xFF007AFF)),
+                                ),
                                 child: Row(
-                                  children: const [
-                                    {'d': 0, 'l': 'Todos'},
-                                    {'d': 1, 'l': 'Lun'},
-                                    {'d': 2, 'l': 'Mar'},
-                                    {'d': 3, 'l': 'Mié'},
-                                    {'d': 4, 'l': 'Jue'},
-                                    {'d': 5, 'l': 'Vie'},
-                                    {'d': 6, 'l': 'Sáb'},
-                                  ].map((item) {
-                                    final d = item['d'] as int;
-                                    final label = item['l'] as String;
-                                    final sel = _dayFilter == d;
-                                    return Padding(
-                                      padding: const EdgeInsets.only(right: 6),
-                                      child: ChoiceChip(
-                                        label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
-                                        selected: sel,
-                                        selectedColor: const Color(0xFF002F6C),
-                                        backgroundColor: Colors.white,
-                                        visualDensity: VisualDensity.compact,
-                                        side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                                        onSelected: (_) => setState(() => _dayFilter = d),
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(Icons.filter_list_rounded, size: 15, color: _activityStatusFilter == 'Todas' ? const Color(0xFF002F6C) : const Color(0xFF007AFF)),
+                                    const SizedBox(width: 6),
+                                    Text(
+                                      'Estado: $_activityStatusFilter',
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w700,
+                                        color: _activityStatusFilter == 'Todas' ? const Color(0xFF1D1D1F) : const Color(0xFF007AFF),
                                       ),
-                                    );
-                                  }).toList(),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _activityStatusFilter == 'Todas' ? const Color(0xFF86868B) : const Color(0xFF007AFF)),
+                                  ],
                                 ),
                               ),
                             ),
-                            const SizedBox(width: 6),
                             Material(
                               color: _showActivitySearch || _activitySearch.isNotEmpty ? const Color(0xFF002F6C) : Colors.white,
                               borderRadius: BorderRadius.circular(10),
@@ -3266,6 +3259,37 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                             ),
                           ],
                         ),
+                        const SizedBox(height: 6),
+                        SingleChildScrollView(
+                          scrollDirection: Axis.horizontal,
+                          child: Row(
+                            children: const [
+                              {'d': 0, 'l': 'Todos'},
+                              {'d': 1, 'l': 'Lun'},
+                              {'d': 2, 'l': 'Mar'},
+                              {'d': 3, 'l': 'Mié'},
+                              {'d': 4, 'l': 'Jue'},
+                              {'d': 5, 'l': 'Vie'},
+                              {'d': 6, 'l': 'Sáb'},
+                            ].map((item) {
+                              final d = item['d'] as int;
+                              final label = item['l'] as String;
+                              final sel = _dayFilter == d;
+                              return Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: ChoiceChip(
+                                  label: Text(label, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: sel ? Colors.white : const Color(0xFF1D1D1F))),
+                                  selected: sel,
+                                  selectedColor: const Color(0xFF002F6C),
+                                  backgroundColor: Colors.white,
+                                  visualDensity: VisualDensity.compact,
+                                  side: BorderSide(color: sel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                  onSelected: (_) => setState(() => _dayFilter = d),
+                                ),
+                              );
+                            }).toList(),
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -3285,54 +3309,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                               ],
                             ),
                           )
-                        : _scheduleView
-                            ? ListView.separated(
-                                padding: const EdgeInsets.fromLTRB(16, 4, 16, 95),
-                                itemCount: groups.length,
-                                separatorBuilder: (_, __) => const SizedBox(height: 8),
-                                itemBuilder: (_, idx) {
-                                  final grp = groups[idx];
-                                  final first = grp.first;
-                                  return InkWell(
-                                    borderRadius: BorderRadius.circular(14),
-                                    onTap: () => _openPlantActivityDetailSheet(context, grp, userMap),
-                                    child: Container(
-                                      padding: const EdgeInsets.all(12),
-                                      decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E5EA))),
-                                      child: Row(
-                                        children: [
-                                          Container(
-                                            width: 66,
-                                            padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 6),
-                                            decoration: BoxDecoration(color: const Color(0xFF002F6C).withValues(alpha: 0.08), borderRadius: BorderRadius.circular(10)),
-                                            child: Column(
-                                              children: [
-                                                Text(first.timeStart, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: Color(0xFF002F6C))),
-                                                Text(first.timeEnd, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B))),
-                                              ],
-                                            ),
-                                          ),
-                                          const SizedBox(width: 12),
-                                          Expanded(
-                                            child: Column(
-                                              crossAxisAlignment: CrossAxisAlignment.start,
-                                              children: [
-                                                Text(first.nombre, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                                                Text('${first.area} · ${grp.length} asignaciones', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF86868B))),
-                                              ],
-                                            ),
-                                          ),
-                                          IconButton(
-                                            icon: const Icon(Icons.edit_outlined, size: 18, color: Color(0xFF002F6C)),
-                                            onPressed: () => _openCreateActivityModal(context, editingActivity: first),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  );
-                                },
-                              )
-                            : LayoutBuilder(
+                        : LayoutBuilder(
                             builder: (ctx, constraints) {
                               final isWide = constraints.maxWidth >= 720;
                               if (isWide) {

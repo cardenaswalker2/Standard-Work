@@ -54,7 +54,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   int _myDayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1; // Día actual por defecto
   String _mySearch = '';
   bool _showMySearch = false;
-  bool _myScheduleMode = false;
+  String _myStatusFilter = 'Todas';
 
   // Filtros Mi Equipo
   String _teamSearch = '';
@@ -816,6 +816,8 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     final allMy = provider.instances.where((i) => i.userId == user?.id).toList();
     final filtered = allMy.where((i) {
       if (_myDayFilter != 0 && i.day != _myDayFilter) return false;
+      if (_myStatusFilter == 'Pendientes' && i.done) return false;
+      if (_myStatusFilter == 'Completadas' && !i.done) return false;
       if (_mySearch.isNotEmpty) {
         final q = _mySearch.toLowerCase();
         if (!i.nombre.toLowerCase().contains(q) && !i.area.toLowerCase().contains(q)) return false;
@@ -892,20 +894,43 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
               ],
               const SizedBox(height: 8),
               Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Expanded(
-                    child: SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
+                  PopupMenuButton<String>(
+                    initialValue: _myStatusFilter,
+                    onSelected: (v) => setState(() => _myStatusFilter = v),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(value: 'Todas', child: Text('Todas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      PopupMenuItem(value: 'Pendientes', child: Text('Pendientes', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                      PopupMenuItem(value: 'Completadas', child: Text('Completadas', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                    ],
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                      decoration: BoxDecoration(
+                        color: _myStatusFilter == 'Todas' ? Colors.white : _kSupBlue.withValues(alpha: 0.1),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: _myStatusFilter == 'Todas' ? _kSupBorder : _kSupBlue),
+                      ),
                       child: Row(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
-                          for (final entry in _kSupDayNames.entries)
-                            _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                          Icon(Icons.filter_list_rounded, size: 15, color: _myStatusFilter == 'Todas' ? _kSupNavy : _kSupBlue),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Estado: $_myStatusFilter',
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w700,
+                              color: _myStatusFilter == 'Todas' ? _kSupText : _kSupBlue,
+                            ),
+                          ),
+                          const SizedBox(width: 4),
+                          Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: _myStatusFilter == 'Todas' ? _kSupMuted : _kSupBlue),
                         ],
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
                   Material(
                     color: _showMySearch || _mySearch.isNotEmpty ? _kSupNavy : Colors.white,
                     borderRadius: BorderRadius.circular(10),
@@ -929,22 +954,18 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
-                  SegmentedButton<bool>(
-                    segments: const [
-                      ButtonSegment(value: false, icon: Icon(Icons.view_agenda_rounded, size: 15), label: Text('Lista', style: TextStyle(fontSize: 10.5))),
-                      ButtonSegment(value: true, icon: Icon(Icons.schedule_rounded, size: 15), label: Text('Horario', style: TextStyle(fontSize: 10.5))),
-                    ],
-                    selected: {_myScheduleMode},
-                    onSelectionChanged: (s) => setState(() => _myScheduleMode = s.first),
-                    style: ButtonStyle(
-                      visualDensity: VisualDensity.compact,
-                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                      backgroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? _kSupNavy : Colors.white),
-                      foregroundColor: WidgetStateProperty.resolveWith((states) => states.contains(WidgetState.selected) ? Colors.white : _kSupText),
-                    ),
-                  ),
                 ],
+              ),
+              const SizedBox(height: 6),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    _dayFilterChip(0, 'Todos', _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                    for (final entry in _kSupDayNames.entries)
+                      _dayFilterChip(entry.key, entry.value, _myDayFilter, (d) => setState(() => _myDayFilter = d)),
+                  ],
+                ),
               ),
             ],
           ),
@@ -969,8 +990,6 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                       ],
                     ),
                   )
-                else if (_myScheduleMode)
-                  ..._buildScheduleView(filtered, (inst) => _executeSupervisorActivity(context, provider, inst))
                 else
                   ...filtered.map((inst) => _buildMyActivityCard(context, provider, inst)),
               ],
@@ -1256,43 +1275,78 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     final st = _supStatusStyle(inst);
     return InkWell(
       onTap: () => _executeSupervisorActivity(context, provider, inst),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        margin: const EdgeInsets.only(bottom: 10),
-        padding: const EdgeInsets.all(14),
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
         decoration: BoxDecoration(
           color: st.bg,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: st.border, width: 1.4),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: st.border, width: 1.3),
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(width: 5, height: 38, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
+                Container(width: 4, height: 36, decoration: BoxDecoration(color: st.accent, borderRadius: BorderRadius.circular(4))),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15, color: _kSupText)),
-                      Text(
-                        '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
-                        style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              inst.nombre,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14.5, color: _kSupText),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          _buildStatusPill(inst),
+                        ],
+                      ),
+                      const SizedBox(height: 4),
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.9),
+                              borderRadius: BorderRadius.circular(6),
+                              border: Border.all(color: _kSupBorder),
+                            ),
+                            child: Text(
+                              inst.fija ? 'Fija' : 'Reprogramable',
+                              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: _kSupNavy),
+                            ),
+                          ),
+                        ],
                       ),
                     ],
                   ),
                 ),
-                _buildStatusPill(inst),
               ],
             ),
             if (inst.descripcion.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Text(inst.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: _kSupText)),
+              const SizedBox(height: 6),
+              Text(inst.descripcion, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kSupText)),
             ],
             if (inst.subtasksTotal > 0) ...[
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               Row(
                 children: [
                   Expanded(
@@ -1311,17 +1365,6 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 ],
               ),
             ],
-            const SizedBox(height: 6),
-            Row(
-              children: [
-                Text(
-                  inst.done ? 'Toca para ver o deshacer' : 'Toca para ejecutar, subtareas o plan',
-                  style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: st.accent.withValues(alpha: 0.85)),
-                ),
-                const Spacer(),
-                Icon(Icons.chevron_right_rounded, size: 16, color: st.accent),
-              ],
-            ),
           ],
         ),
       ),
