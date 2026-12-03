@@ -1594,28 +1594,59 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  ...pendingReviews.take(5).map((rev) => InkWell(
-                        onTap: () => _inspectEvidenceModal(context, rev),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Container(
-                          margin: const EdgeInsets.only(bottom: 6),
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
-                          child: Row(
-                            children: [
-                              const Icon(Icons.photo_camera_rounded, size: 16, color: _kSupBlue),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  '${usersById[rev.userId]?.nombre ?? rev.userId} · Subtarea #${rev.subtaskId}',
-                                  style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                  ...pendingReviews.take(5).map((rev) {
+                        final ownerName = usersById[rev.userId]?.nombre ?? rev.userId;
+                        final matchedInst = provider.instances.where((i) => i.id == rev.instanceId).firstOrNull;
+                        final instLabel = matchedInst != null
+                            ? '${matchedInst.nombre} (${_kSupDayNames[matchedInst.day] ?? ""})'
+                            : 'Actividad asignada';
+                        return InkWell(
+                          onTap: () {
+                            if (matchedInst != null) {
+                              ActivityInspectionSheet.show(
+                                context,
+                                instance: matchedInst,
+                                ownerName: ownerName,
+                              ).then((_) => _refreshAll());
+                            } else {
+                              _inspectEvidenceModal(context, rev);
+                            }
+                          },
+                          borderRadius: BorderRadius.circular(10),
+                          child: Container(
+                            margin: const EdgeInsets.only(bottom: 6),
+                            padding: const EdgeInsets.all(10),
+                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.rate_review_outlined, size: 17, color: _kSupBlue),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Column(
+                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    children: [
+                                      Text(
+                                        '$ownerName · $instLabel',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                                      ),
+                                      if (rev.comentario != null && rev.comentario!.trim().isNotEmpty)
+                                        Text(
+                                          '💬 ${rev.comentario!.trim()}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 11, color: _kSupMuted),
+                                        ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              const Text('Revisar >', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _kSupBlue)),
-                            ],
+                                const Text('Revisar >', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _kSupBlue)),
+                              ],
+                            ),
                           ),
-                        ),
-                      )),
+                        );
+                      }),
                 ],
               ),
             ),

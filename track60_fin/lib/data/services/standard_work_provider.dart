@@ -2894,6 +2894,20 @@ class StandardWorkProvider with ChangeNotifier {
     await refreshData();
   }
 
+  /// Elimina una ejecución de subtarea duplicada o errónea en MongoDB
+  Future<void> deleteSubtaskExecution(int executionId) async {
+    if (_currentUser == null) return;
+    final rExecId = _remoteSubtaskExecutionIds[executionId];
+    if (rExecId != null && await _hasCloudToken()) {
+      try {
+        await ApiClient.instance.delete('/subtask-executions/$rExecId');
+      } catch (e) {
+        debugPrint('Error eliminando subtarea cloud: $e');
+      }
+    }
+    await refreshData();
+  }
+
   // --- NOTIFICACIONES ---
 
   Future<void> markNotificationAsRead(int id) async {

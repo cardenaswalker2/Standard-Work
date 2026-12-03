@@ -125,6 +125,34 @@ public class SubtaskExecutionController {
         return ApiResponse.ok(saved, req.isAprobada() ? "Evidencia aprobada" : "Evidencia rechazada");
     }
 
+    @DeleteMapping("/{id}")
+    public ApiResponse<Void> delete(@PathVariable String id) {
+        var current = scope.currentUser();
+        if ("operador".equalsIgnoreCase(current.getRol())) {
+            throw ApiException.forbidden("Solo supervisores o administradores pueden eliminar evidencias");
+        }
+        SubtaskExecutionDocument doc = repository.findById(id)
+                .orElseThrow(() -> ApiException.notFound("Ejecución de subtarea no encontrada"));
+        String instId = doc.getInstanceId();
+        repository.deleteById(id);
+
+        if (instId != null) {
+            instanceRepository.findById(instId).ifPresent(inst -> {
+                List<SubtaskExecutionDocument> all = repository.findByInstanceId(instId);
+                int reportedCount = (int) all.stream().filter(SubtaskExecutionDocument::isReportada).count();
+                int approvedCount = (int) all.stream().filter(SubtaskExecutionDocument::isAprobada).count();
+                inst.setSubtasksReported(reportedCount);
+                inst.setSubtasksApproved(approvedCount);
+                if (inst.getSubtasksTotal() > 0 && reportedCount < inst.getSubtasksTotal() && !"Validada".equalsIgnoreCase(inst.getState())) {
+                    inst.setDone(false);
+                    inst.setState("Pendiente");
+                }
+                instanceRepository.save(inst);
+            });
+        }
+        return ApiResponse.ok(null, "Evidencia eliminada");
+    }
+
     @Data
     public static class ReportRequest {
         private String subtaskId;
