@@ -371,37 +371,7 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                     ),
 
                     const SizedBox(height: 16),
-                    _buildSectionTitle('3. Compromisos y Plan de Seguimiento'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _compromisosCtrl,
-                      readOnly: widget.isReadOnly,
-                      maxLines: 2,
-                      decoration: _inputDecoration('Compromisos pactados...', Icons.check_circle_outline_rounded),
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _responsablesCtrl,
-                            readOnly: widget.isReadOnly,
-                            decoration: _inputDecoration('Responsables', Icons.person_outline_rounded),
-                          ),
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _fechaCumplimientoCtrl,
-                            readOnly: widget.isReadOnly,
-                            decoration: _inputDecoration('Fecha límite', Icons.event_available_rounded),
-                          ),
-                        ),
-                      ],
-                    ),
-
-                    const SizedBox(height: 16),
-                    _buildSectionTitle('4. Soporte y Evidencias Adjuntas'),
+                    _buildSectionTitle('3. Soporte y Evidencias Adjuntas'),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(12),

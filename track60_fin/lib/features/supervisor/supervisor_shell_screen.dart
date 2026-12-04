@@ -12,6 +12,7 @@ import '../../core/widgets/collaborator_profile_modal.dart';
 import '../../core/widgets/help_guide_modal.dart';
 import '../../core/widgets/meeting_record_dialog.dart';
 import '../../core/widgets/notifications_sheet.dart';
+import '../../core/widgets/reprogramming_dialog.dart';
 import '../../core/widgets/role_indicadores_view.dart';
 import '../../data/models/app_models.dart';
 import '../../data/services/excel_service.dart';
@@ -1300,12 +1301,48 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   bool _isSupFutureDay(int day) => day > DateTime.now().weekday;
 
+  void _openSupReprogramming(BuildContext context, ActivityInstance inst) {
+    final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+    showDialog(
+      context: context,
+      builder: (_) => ReprogrammingDialog(
+        instance: inst,
+        onConfirm: (toDay, motivo) async {
+          final ok = await provider.requestReprogramming(
+            instanceId: inst.id!,
+            toDay: toDay,
+            motivo: motivo,
+          );
+          if (context.mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: ok ? _kSupBlue : _kSupRed,
+                content: Text(
+                  ok
+                      ? 'Actividad movida a ${_kSupDayNames[toDay] ?? "otro día"} con éxito.'
+                      : 'Esta actividad es fija y no admite reprogramación.',
+                ),
+              ),
+            );
+          }
+        },
+      ),
+    );
+  }
+
   Future<void> _executeSupervisorActivity(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) async {
     if (_isSupFutureDay(inst.day) && !inst.done) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           backgroundColor: const Color(0xFF475569),
           content: Text('Disponible el día ${_kSupDayNames[inst.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+          action: !inst.fija
+              ? SnackBarAction(
+                  label: 'Mover de día',
+                  textColor: const Color(0xFFFDE047),
+                  onPressed: () => _openSupReprogramming(context, inst),
+                )
+              : null,
         ),
       );
       return;
@@ -1561,16 +1598,37 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                             ),
                             const SizedBox(width: 4),
                           ],
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: _kSupBorder),
-                            ),
-                            child: Text(
-                              inst.fija ? 'Fija' : 'Reprogramable',
-                              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: _kSupNavy),
+                          InkWell(
+                            onTap: (!inst.fija && !inst.done) ? () => _openSupReprogramming(context, inst) : null,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: (!inst.fija && !inst.done)
+                                    ? const Color(0xFFFFFBEB)
+                                    : Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: (!inst.fija && !inst.done) ? const Color(0xFFF59E0B) : _kSupBorder,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!inst.fija && !inst.done) ...[
+                                    const Icon(Icons.edit_calendar_rounded, size: 11, color: Color(0xFFB45309)),
+                                    const SizedBox(width: 3),
+                                  ],
+                                  Text(
+                                    inst.fija ? 'Fija' : (!inst.done ? 'Mover día' : 'Reprogramable'),
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: (!inst.fija && !inst.done) ? const Color(0xFFB45309) : _kSupNavy,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

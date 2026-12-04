@@ -15,6 +15,7 @@ import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
 import '../../core/widgets/activity_inspection_sheet.dart';
 import '../../core/widgets/meeting_record_dialog.dart';
+import '../../core/widgets/reprogramming_dialog.dart';
 
 class PlantAdminShellScreen extends StatefulWidget {
   const PlantAdminShellScreen({super.key});
@@ -3870,6 +3871,44 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                         ],
                                       ),
                                     ),
+                                    if (!inst.fija && !inst.done && inst.id != null) ...[
+                                      IconButton(
+                                        tooltip: 'Mover / Reprogramar día',
+                                        visualDensity: VisualDensity.compact,
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                                        icon: const Icon(Icons.edit_calendar_rounded, size: 18, color: Color(0xFFD97706)),
+                                        onPressed: () {
+                                          showDialog(
+                                            context: context,
+                                            builder: (_) => ReprogrammingDialog(
+                                              instance: inst,
+                                              onConfirm: (toDay, motivo) async {
+                                                final pvd = Provider.of<StandardWorkProvider>(context, listen: false);
+                                                final ok = await pvd.requestReprogramming(
+                                                  instanceId: inst.id!,
+                                                  toDay: toDay,
+                                                  motivo: motivo,
+                                                );
+                                                if (context.mounted) {
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    SnackBar(
+                                                      backgroundColor: ok ? const Color(0xFF007AFF) : const Color(0xFFFF3B30),
+                                                      content: Text(
+                                                        ok
+                                                            ? 'Actividad movida a ${dayLabels[toDay] ?? "otro día"}.'
+                                                            : 'Esta actividad es fija y no admite reprogramación.',
+                                                      ),
+                                                    ),
+                                                  );
+                                                }
+                                              },
+                                            ),
+                                          );
+                                        },
+                                      ),
+                                      const SizedBox(width: 4),
+                                    ],
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                                       decoration: BoxDecoration(color: statusColor.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(999)),

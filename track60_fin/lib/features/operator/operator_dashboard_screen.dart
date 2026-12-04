@@ -134,6 +134,13 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
         SnackBar(
           backgroundColor: const Color(0xFF475569),
           content: Text('Disponible el día ${_kOpDayNames[item.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+          action: !item.fija
+              ? SnackBarAction(
+                  label: 'Mover de día',
+                  textColor: const Color(0xFFFDE047),
+                  onPressed: () => _openReprogramming(context, item),
+                )
+              : null,
         ),
       );
       return;
@@ -979,16 +986,37 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                             ),
                             const SizedBox(width: 4),
                           ],
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.9),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(color: _kOpBorder),
-                            ),
-                            child: Text(
-                              item.fija ? 'Fija' : 'Reprogramable',
-                              style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: _kOpNavy),
+                          InkWell(
+                            onTap: (!item.fija && !item.done) ? () => _openReprogramming(context, item) : null,
+                            borderRadius: BorderRadius.circular(6),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                              decoration: BoxDecoration(
+                                color: (!item.fija && !item.done)
+                                    ? const Color(0xFFFFFBEB)
+                                    : Colors.white.withValues(alpha: 0.9),
+                                borderRadius: BorderRadius.circular(6),
+                                border: Border.all(
+                                  color: (!item.fija && !item.done) ? const Color(0xFFF59E0B) : _kOpBorder,
+                                ),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  if (!item.fija && !item.done) ...[
+                                    const Icon(Icons.edit_calendar_rounded, size: 11, color: Color(0xFFB45309)),
+                                    const SizedBox(width: 3),
+                                  ],
+                                  Text(
+                                    item.fija ? 'Fija' : (!item.done ? 'Mover día' : 'Reprogramable'),
+                                    style: TextStyle(
+                                      fontSize: 9.5,
+                                      fontWeight: FontWeight.w700,
+                                      color: (!item.fija && !item.done) ? const Color(0xFFB45309) : _kOpNavy,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ],

@@ -2471,6 +2471,27 @@ class StandardWorkProvider with ChangeNotifier {
 
     await _db.updateInstanceDay(instanceId, toDay, motivo);
 
+    try {
+      final rId = _remoteInstanceIds[instanceId];
+      if (rId != null && await _hasCloudToken()) {
+        await ApiClient.instance.put('/activities/instances/$rId', {
+          'day': toDay,
+          'orig': instance.orig ?? instance.day,
+          'userId': instance.userId,
+          'plantId': instance.plantId,
+          'done': instance.done,
+          'state': 'Reprogramada',
+          'observaciones': instance.observaciones,
+          'motivoNoRealizada': motivo,
+          'subtasksTotal': instance.subtasksTotal,
+          'subtasksReported': instance.subtasksReported,
+          'subtasksApproved': instance.subtasksApproved,
+        });
+      }
+    } catch (e) {
+      debugPrint('Error reprogramando instancia cloud: $e');
+    }
+
     await _db.logAudit(AuditLogModel(
       userId: _currentUser!.id,
       action: 'SOLICITUD_REPROGRAMACION',

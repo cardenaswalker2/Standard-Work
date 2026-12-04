@@ -26,13 +26,14 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
     {'day': 3, 'name': 'Miércoles'},
     {'day': 4, 'name': 'Jueves'},
     {'day': 5, 'name': 'Viernes'},
+    {'day': 6, 'name': 'Sábado'},
   ];
 
   @override
   void initState() {
     super.initState();
-    // Seleccionar por defecto un día diferente al actual
-    _selectedTargetDay = widget.instance.day < 5 ? widget.instance.day + 1 : 1;
+    // Seleccionar por defecto un día diferente al actual dentro de la semana (Lun-Sáb)
+    _selectedTargetDay = widget.instance.day < 6 ? widget.instance.day + 1 : 1;
   }
 
   @override
