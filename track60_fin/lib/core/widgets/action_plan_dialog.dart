@@ -277,37 +277,35 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                     const SizedBox(height: 14),
                     _buildLabel('Responsable *'),
                     const SizedBox(height: 6),
-                    if (!isEditing && widget.instance == null) ...[
-                      Builder(
-                        builder: (ctx) {
-                          final plantUsers = Provider.of<StandardWorkProvider>(ctx, listen: false).usersForCurrentPlant;
-                          if (plantUsers.isNotEmpty) {
-                            final names = plantUsers.map((u) => u.nombre).toSet().toList();
-                            final currentMatch = names.contains(_respCtrl.text.trim()) ? _respCtrl.text.trim() : null;
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: 8),
-                              child: DropdownButtonFormField<String>(
-                                initialValue: currentMatch,
-                                isExpanded: true,
-                                decoration: _inputDecoration('Seleccionar colaborador de planta', Icons.group_outlined),
-                                items: names
-                                    .map((n) => DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)))
-                                    .toList(),
-                                onChanged: (val) {
-                                  if (val != null) setState(() => _respCtrl.text = val);
-                                },
-                              ),
-                            );
+                    Builder(
+                      builder: (ctx) {
+                        final plantUsers = Provider.of<StandardWorkProvider>(ctx, listen: false).usersForCurrentPlant;
+                        if (!isEditing && widget.instance == null && plantUsers.isNotEmpty) {
+                          final names = plantUsers.map((u) => u.nombre).toSet().toList();
+                          final currentMatch = names.contains(_respCtrl.text.trim()) ? _respCtrl.text.trim() : names.first;
+                          if (!names.contains(_respCtrl.text.trim())) {
+                            _respCtrl.text = currentMatch;
                           }
-                          return const SizedBox.shrink();
-                        },
-                      ),
-                    ],
-                    TextFormField(
-                      controller: _respCtrl,
-                      readOnly: isEditing,
-                      decoration: _inputDecoration('Nombre del responsable', Icons.person_outline_rounded),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                          return DropdownButtonFormField<String>(
+                            initialValue: currentMatch,
+                            isExpanded: true,
+                            decoration: _inputDecoration('Seleccionar colaborador de planta', Icons.group_outlined),
+                            items: names
+                                .map((n) => DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)))
+                                .toList(),
+                            onChanged: (val) {
+                              if (val != null) setState(() => _respCtrl.text = val);
+                            },
+                            validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                          );
+                        }
+                        return TextFormField(
+                          controller: _respCtrl,
+                          readOnly: isEditing,
+                          decoration: _inputDecoration('Nombre del responsable', Icons.person_outline_rounded),
+                          validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
+                        );
+                      },
                     ),
                     if (!isEditing && widget.instance == null) ...[
                       const SizedBox(height: 14),

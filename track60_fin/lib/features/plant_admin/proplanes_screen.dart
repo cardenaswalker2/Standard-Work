@@ -222,35 +222,32 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
     );
   }
 
-  Widget _buildPlanKpi(String label, String value, Color color, {double? width}) {
-    return SizedBox(
-      width: width,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: const Color(0xFFE2E8F0)),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 4,
-              height: 24,
-              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+  Widget _buildPlanKpi(String label, String value, Color color) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(11),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 3,
+            height: 22,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(3)),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(value, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w900, color: color)),
+                Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 9.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+              ],
             ),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
-                ],
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
@@ -398,27 +395,19 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
           ),
         ),
 
-        // RESUMEN KPI DE PLANES (responsivo, sin textos cortados)
+        // RESUMEN KPI DE PLANES EN UNA SOLA FILA (sin Cumplidos)
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final isWide = constraints.maxWidth >= 620;
-              final itemWidth = isWide
-                  ? (constraints.maxWidth - 32) / 5
-                  : (constraints.maxWidth - 16) / 3;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildPlanKpi('Total', '${allPlans.length}', const Color(0xFF002F6C), width: itemWidth),
-                  _buildPlanKpi('Pendientes', '${allPlans.where((p) => p.estado == 'Pendiente').length}', const Color(0xFFD97706), width: itemWidth),
-                  _buildPlanKpi('En Proceso', '${allPlans.where((p) => p.estado == 'En Proceso').length}', const Color(0xFF0284C7), width: itemWidth),
-                  _buildPlanKpi('Cumplidos', '${allPlans.where((p) => p.estado == 'Cumplido').length}', const Color(0xFF16A34A), width: itemWidth),
-                  _buildPlanKpi('Vencidos', '${allPlans.where((p) => p.estado == 'Vencido' || p.isVencido).length}', const Color(0xFFDC2626), width: itemWidth),
-                ],
-              );
-            },
+          padding: const EdgeInsets.fromLTRB(16, 10, 16, 2),
+          child: Row(
+            children: [
+              Expanded(child: _buildPlanKpi('Total', '${allPlans.length}', const Color(0xFF002F6C))),
+              const SizedBox(width: 6),
+              Expanded(child: _buildPlanKpi('Pendientes', '${allPlans.where((p) => p.estado == 'Pendiente').length}', const Color(0xFFD97706))),
+              const SizedBox(width: 6),
+              Expanded(child: _buildPlanKpi('En Proceso', '${allPlans.where((p) => p.estado == 'En Proceso').length}', const Color(0xFF0284C7))),
+              const SizedBox(width: 6),
+              Expanded(child: _buildPlanKpi('Vencidos', '${allPlans.where((p) => p.estado == 'Vencido' || p.isVencido).length}', const Color(0xFFDC2626))),
+            ],
           ),
         ),
 
@@ -505,31 +494,31 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                 ),
                                 Expanded(
                                   child: Padding(
-                                    padding: const EdgeInsets.all(14),
+                                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                     child: Column(
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment: CrossAxisAlignment.center,
                                           children: [
                                             Expanded(
                                               child: Wrap(
                                                 spacing: 6,
-                                                runSpacing: 6,
+                                                runSpacing: 4,
                                                 children: [
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                                     decoration: BoxDecoration(
                                                       color: const Color(0xFF002F6C).withValues(alpha: 0.08),
                                                       borderRadius: BorderRadius.circular(6),
                                                     ),
                                                     child: Text(
                                                       plan.area.isNotEmpty ? plan.area : 'Operaciones',
-                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
+                                                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
                                                     ),
                                                   ),
                                                   Container(
-                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                                     decoration: BoxDecoration(
                                                       color: hasOrigin ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
                                                       borderRadius: BorderRadius.circular(6),
@@ -539,7 +528,7 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                                       maxLines: 1,
                                                       overflow: TextOverflow.ellipsis,
                                                       style: TextStyle(
-                                                        fontSize: 10,
+                                                        fontSize: 9.5,
                                                         fontWeight: FontWeight.w600,
                                                         color: hasOrigin ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
                                                       ),
@@ -548,72 +537,51 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                                 ],
                                               ),
                                             ),
-                                            const SizedBox(width: 8),
+                                            const SizedBox(width: 6),
                                             Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                                               decoration: BoxDecoration(
                                                 color: statusColor.withValues(alpha: 0.12),
                                                 borderRadius: BorderRadius.circular(6),
                                               ),
                                               child: Text(
                                                 '${plan.estado.toUpperCase()} · $pctVal%',
-                                                style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
+                                                style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.bold, color: statusColor),
                                               ),
                                             ),
                                             if (isOwnPlan && plan.id != null) ...[
                                               const SizedBox(width: 4),
                                               IconButton(
-                                                icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
+                                                icon: const Icon(Icons.delete_outline_rounded, size: 17, color: Color(0xFFDC2626)),
                                                 tooltip: 'Eliminar plan',
                                                 visualDensity: VisualDensity.compact,
                                                 padding: EdgeInsets.zero,
-                                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                                constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
                                                 onPressed: () => _confirmDeletePlan(context, plan, provider),
                                               ),
                                             ],
                                           ],
                                         ),
-                                        const SizedBox(height: 8),
+                                        const SizedBox(height: 5),
                                         Text(
                                           titleText,
-                                          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.bold, color: Color(0xFF0F172A)),
                                         ),
                                         if (plan.comentarios != null && plan.comentarios!.trim().isNotEmpty) ...[
-                                          const SizedBox(height: 4),
+                                          const SizedBox(height: 2),
                                           Text(
                                             plan.comentarios!.trim(),
-                                            style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-                                            maxLines: 2,
+                                            style: TextStyle(fontSize: 11, color: Colors.grey.shade600),
+                                            maxLines: 1,
                                             overflow: TextOverflow.ellipsis,
                                           ),
                                         ],
-                                        const SizedBox(height: 10),
+                                        const SizedBox(height: 6),
                                         Row(
                                           children: [
-                                            Expanded(
-                                              child: ClipRRect(
-                                                borderRadius: BorderRadius.circular(6),
-                                                child: LinearProgressIndicator(
-                                                  value: plan.porcentajeAvance.clamp(0.0, 1.0),
-                                                  minHeight: 6,
-                                                  backgroundColor: const Color(0xFFF1F5F9),
-                                                  valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                                                ),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-                                            Text(
-                                              '$pctVal%',
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: statusColor),
-                                            ),
-                                          ],
-                                        ),
-                                        const SizedBox(height: 10),
-                                        const Divider(height: 1),
-                                        const SizedBox(height: 8),
-                                        Row(
-                                          children: [
-                                            const Icon(Icons.person_outline_rounded, size: 14, color: Color(0xFF64748B)),
+                                            const Icon(Icons.person_outline_rounded, size: 13, color: Color(0xFF64748B)),
                                             const SizedBox(width: 4),
                                             Expanded(
                                               child: Text(
@@ -625,19 +593,19 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                             ),
                                             Icon(
                                               Icons.event_rounded,
-                                              size: 14,
+                                              size: 13,
                                               color: isOverdue ? const Color(0xFFDC2626) : const Color(0xFF64748B),
                                             ),
                                             const SizedBox(width: 4),
                                             Text(
-                                              'Límite: $dateText',
+                                              dateText,
                                               style: TextStyle(
                                                 fontSize: 11,
                                                 fontWeight: isOverdue ? FontWeight.w700 : FontWeight.normal,
                                                 color: isOverdue ? const Color(0xFFDC2626) : const Color(0xFF64748B),
                                               ),
                                             ),
-                                            const SizedBox(width: 10),
+                                            const SizedBox(width: 8),
                                             Text(
                                               isOwnPlan ? 'Editar >' : 'Verificar >',
                                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
