@@ -2138,39 +2138,47 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   // --- TAB 3: PLANES DE ACCIÓN ---
   Widget _buildSeguimientoPlanes(BuildContext context, StandardWorkProvider provider) {
-    final plans = provider.proPlans.where((p) {
+    final usersById = {for (final u in provider.allUsers) u.id: u};
+    final currentId = provider.currentUser?.id ?? '';
+    final currentName = provider.currentUser?.nombre ?? '';
+
+    final allPlans = provider.proPlans;
+    final plans = allPlans.where((p) {
       if (_planFilter == 'Todos') return true;
       return p.estado == _planFilter;
     }).toList();
+
+    final countByStatus = <String, int>{
+      'Todos': allPlans.length,
+      'Pendiente': allPlans.where((p) => p.estado == 'Pendiente').length,
+      'En Proceso': allPlans.where((p) => p.estado == 'En Proceso').length,
+      'Cumplido': allPlans.where((p) => p.estado == 'Cumplido').length,
+    };
 
     return RefreshIndicator(
       onRefresh: _refreshAll,
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Cabecera limpia sin solapamientos en móvil
           Row(
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido'].map((lbl) {
-                      final selected = _planFilter == lbl;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(lbl, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kSupText)),
-                          selected: selected,
-                          selectedColor: _kSupNavy,
-                          backgroundColor: Colors.white,
-                          side: BorderSide(color: selected ? _kSupNavy : _kSupBorder),
-                          onSelected: (_) => setState(() => _planFilter = lbl),
-                        ),
-                      );
-                    }).toList(),
-                  ),
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Planes y Compromisos',
+                      style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _kSupText),
+                    ),
+                    Text(
+                      'Verifica lo entregado por tu equipo o crea planes propios',
+                      style: TextStyle(fontSize: 11, color: _kSupMuted),
+                    ),
+                  ],
                 ),
               ),
+              const SizedBox(width: 8),
               ElevatedButton.icon(
                 onPressed: () async {
                   await ActionPlanDialog.show(context: context);
@@ -2180,12 +2188,36 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 label: const Text('Nuevo Plan', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: _kSupNavy,
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
                 ),
               ),
             ],
           ),
           const SizedBox(height: 12),
+
+          // Chips con Wrap para que nunca se corten ni choquen con botones
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido'].map((lbl) {
+              final selected = _planFilter == lbl;
+              final cnt = countByStatus[lbl] ?? 0;
+              return ChoiceChip(
+                label: Text(
+                  '$lbl ($cnt)',
+                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: selected ? Colors.white : _kSupText),
+                ),
+                selected: selected,
+                selectedColor: _kSupNavy,
+                backgroundColor: Colors.white,
+                side: BorderSide(color: selected ? _kSupNavy : _kSupBorder),
+                onSelected: (_) => setState(() => _planFilter = lbl),
+              );
+            }).toList(),
+          ),
+          const SizedBox(height: 12),
+
           if (plans.isEmpty)
             Container(
               padding: const EdgeInsets.all(32),
@@ -2200,95 +2232,353 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                   : (p.activityNombre?.trim().isNotEmpty == true ? p.activityNombre!.trim() : 'Plan de Acción');
               final respText = p.responsable.trim().isNotEmpty ? p.responsable.trim() : 'Sin asignar';
               final dateText = p.fechaCompromiso.trim().isNotEmpty ? p.fechaCompromiso.trim() : 'Sin fecha';
-              final pctVal = (p.porcentajeAvance * 100).toInt();
+              final pctVal = (p.porcentajeAvance * 100).clamp(0, 100).toInt();
+              final creatorName = usersById[p.creadoPor]?.nombre ?? (p.creadoPor.isNotEmpty ? p.creadoPor : 'Equipo');
+              final isOwnPlan = p.activityInstanceId == null && (p.creadoPor == currentId || p.creadoPor == currentName || p.creadoPor.isEmpty);
+              final isVerifiedBySup = (p.comentarios ?? '').contains('[Verificado por');
+              final statusColor = isDone ? _kSupGreen : (p.estado == 'En Proceso' ? _kSupBlue : _kSupAmber);
 
               return InkWell(
                 onTap: () async {
-                  await ActionPlanDialog.show(context: context, existingPlan: p);
+                  if (isOwnPlan) {
+                    await ActionPlanDialog.show(context: context, existingPlan: p);
+                  } else {
+                    await _showSupervisorPlanVerifySheet(context, p, creatorName, provider);
+                  }
                   await _refreshAll();
                 },
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kSupBorder)),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(titleText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _kSupText)),
-                          ),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: (isDone ? _kSupGreen : _kSupAmber).withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text('${p.estado} · $pctVal%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: isDone ? _kSupGreen : _kSupAmber)),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 5),
-                      if (p.activityNombre != null && p.activityNombre!.trim().isNotEmpty) ...[
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(color: _kSupBorder),
+                  ),
+                  child: IntrinsicHeight(
+                    child: Row(
+                      children: [
                         Container(
-                          margin: const EdgeInsets.only(bottom: 5),
-                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          width: 4,
                           decoration: BoxDecoration(
-                            color: const Color(0xFFEFF6FF),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Text(
-                            '📌 Actividad: ${p.activityNombre} · Por: ${p.creadoPor}',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C)),
-                          ),
-                        ),
-                      ],
-                      Text('Responsable: $respText · Fecha Planeada: $dateText',
-                          style: const TextStyle(fontSize: 11.5, color: _kSupMuted)),
-                      if ((p.comentarios ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
-                        Text('Cierre: ${(p.comentarios ?? '').trim()}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kSupText)),
-                      ],
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: p.porcentajeAvance.clamp(0.0, 1.0),
-                          minHeight: 5,
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          valueColor: AlwaysStoppedAnimation<Color>(isDone ? _kSupGreen : _kSupBlue),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                      Row(
-                        children: [
-                          const Icon(Icons.edit_outlined, size: 14, color: _kSupBlue),
-                          const SizedBox(width: 4),
-                          const Text('Toca para editar', style: TextStyle(fontSize: 11, color: _kSupBlue, fontWeight: FontWeight.w700)),
-                          const Spacer(),
-                          if (!isDone)
-                            TextButton.icon(
-                              onPressed: () => provider.updateProPlanStatus(planId: p.id!, nuevoEstado: 'Cumplido', porcentajeAvance: 1.0),
-                              icon: const Icon(Icons.check_circle_outline_rounded, size: 16, color: _kSupGreen),
-                              label: const Text('Cumplir', style: TextStyle(fontSize: 12, color: _kSupGreen, fontWeight: FontWeight.w700)),
+                            color: statusColor,
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(16),
+                              bottomLeft: Radius.circular(16),
                             ),
-                          IconButton(
-                            tooltip: 'Eliminar Plan',
-                            icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _kSupRed),
-                            onPressed: () => provider.deleteProPlan(p.id!),
                           ),
-                        ],
-                      ),
-                    ],
+                        ),
+                        Expanded(
+                          child: Padding(
+                            padding: const EdgeInsets.all(14),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(titleText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _kSupText)),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: statusColor.withValues(alpha: 0.12),
+                                        borderRadius: BorderRadius.circular(8),
+                                      ),
+                                      child: Text('${p.estado} · $pctVal%', style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: statusColor)),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 6,
+                                  children: [
+                                    if (p.activityNombre != null && p.activityNombre!.trim().isNotEmpty)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEFF6FF),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          '📌 ${p.activityNombre!.trim()} · Por: $creatorName',
+                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C)),
+                                        ),
+                                      )
+                                    else
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF1F5F9),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: Text(
+                                          'Por: $creatorName',
+                                          style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w600, color: _kSupMuted),
+                                        ),
+                                      ),
+                                    if (isVerifiedBySup)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: _kSupGreen.withValues(alpha: 0.12),
+                                          borderRadius: BorderRadius.circular(6),
+                                        ),
+                                        child: const Text(
+                                          '✓ Verificado',
+                                          style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: _kSupGreen),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                Text(
+                                  'Responsable: $respText · Fecha: $dateText',
+                                  style: const TextStyle(fontSize: 11.5, color: _kSupMuted),
+                                ),
+                                if ((p.comentarios ?? '').trim().isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  Text(
+                                    'Cierre: ${(p.comentarios ?? '').trim()}',
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(fontSize: 11.5, color: _kSupText),
+                                  ),
+                                ],
+                                const SizedBox(height: 8),
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: LinearProgressIndicator(
+                                    value: p.porcentajeAvance.clamp(0.0, 1.0),
+                                    minHeight: 5,
+                                    backgroundColor: const Color(0xFFF1F5F9),
+                                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Row(
+                                  children: [
+                                    Icon(
+                                      isOwnPlan ? Icons.edit_outlined : Icons.verified_user_outlined,
+                                      size: 14,
+                                      color: _kSupBlue,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Text(
+                                      isOwnPlan ? 'Toca para editar' : 'Toca para ver y verificar',
+                                      style: const TextStyle(fontSize: 11.5, color: _kSupBlue, fontWeight: FontWeight.w700),
+                                    ),
+                                    const Spacer(),
+                                    if (isOwnPlan && !isDone)
+                                      TextButton.icon(
+                                        onPressed: () => provider.updateProPlanStatus(planId: p.id!, nuevoEstado: 'Cumplido', porcentajeAvance: 1.0),
+                                        icon: const Icon(Icons.check_circle_outline_rounded, size: 16, color: _kSupGreen),
+                                        label: const Text('Cumplir', style: TextStyle(fontSize: 12, color: _kSupGreen, fontWeight: FontWeight.w700)),
+                                      ),
+                                    if (isOwnPlan)
+                                      IconButton(
+                                        tooltip: 'Eliminar Plan',
+                                        icon: const Icon(Icons.delete_outline_rounded, size: 18, color: _kSupRed),
+                                        onPressed: () => provider.deleteProPlan(p.id!),
+                                      ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               );
             }),
         ],
+      ),
+    );
+  }
+
+  Future<void> _showSupervisorPlanVerifySheet(
+    BuildContext context,
+    ProPlanModel plan,
+    String creatorName,
+    StandardWorkProvider provider,
+  ) async {
+    final obsCtrl = TextEditingController();
+    final supName = provider.currentUser?.nombre ?? 'Supervisor';
+    final pctVal = (plan.porcentajeAvance * 100).clamp(0, 100).toInt();
+    final isVerified = (plan.comentarios ?? '').contains('[Verificado por');
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.only(
+          top: 18,
+          left: 20,
+          right: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(color: _kSupNavy.withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.verified_user_rounded, color: _kSupNavy, size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Verificación de Plan de Acción', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: _kSupNavy)),
+                        Text('Solo lectura del envío del colaborador', style: TextStyle(fontSize: 11.5, color: _kSupMuted)),
+                      ],
+                    ),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+                ],
+              ),
+              const Divider(height: 20),
+              Text(
+                plan.plan.trim().isNotEmpty ? plan.plan.trim() : (plan.activityNombre ?? 'Plan de Acción'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: _kSupText),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (plan.activityNombre != null && plan.activityNombre!.trim().isNotEmpty)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: const Color(0xFFEFF6FF),
+                      label: Text('📌 ${plan.activityNombre}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _kSupNavy)),
+                    ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    label: Text('👤 Entregado por: $creatorName', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: (plan.estado == 'Cumplido' ? _kSupGreen : _kSupAmber).withValues(alpha: 0.12),
+                    label: Text('${plan.estado} · $pctVal%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: plan.estado == 'Cumplido' ? _kSupGreen : _kSupAmber)),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: _kSupBorder),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Responsable: ${plan.responsable} · Fecha Planeada: ${plan.fechaCompromiso}', style: const TextStyle(fontSize: 12, color: _kSupText, fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Comentarios / Cierre del operador:\n${(plan.comentarios ?? '').trim().isNotEmpty ? plan.comentarios!.trim() : 'Sin comentarios adicionales.'}',
+                      style: const TextStyle(fontSize: 12, color: _kSupMuted, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: obsCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Observación de verificación (opcional)',
+                  hintText: 'Ej. Verificado en piso conforme / Falta evidencia fotográfica...',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final obs = obsCtrl.text.trim();
+                        final prev = (plan.comentarios ?? '').trim();
+                        final tag = '[Obs. Supervisor ($supName): ${obs.isNotEmpty ? obs : "Requiere ajuste"}]';
+                        final merged = prev.isNotEmpty ? '$prev\n$tag' : tag;
+                        await provider.updateProPlanStatus(
+                          planId: plan.id!,
+                          nuevoEstado: 'En Proceso',
+                          porcentajeAvance: 0.5,
+                          comentarios: merged,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.undo_rounded, size: 16, color: _kSupAmber),
+                      label: const Text('Solicitar Ajuste', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _kSupAmber)),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: _kSupAmber),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        final obs = obsCtrl.text.trim();
+                        final prev = (plan.comentarios ?? '').trim();
+                        final tag = obs.isNotEmpty ? '[Verificado por $supName: $obs]' : '[Verificado por $supName]';
+                        final merged = prev.isNotEmpty ? '$prev\n$tag' : tag;
+                        await provider.updateProPlanStatus(
+                          planId: plan.id!,
+                          nuevoEstado: 'Cumplido',
+                          porcentajeAvance: 1.0,
+                          comentarios: merged,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.verified_rounded, size: 16, color: Colors.white),
+                      label: Text(isVerified ? 'Re-verificar' : 'Aprobar / Verificar', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _kSupGreen,
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
