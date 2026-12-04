@@ -1348,6 +1348,20 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       return;
     }
     final isPastDay = inst.day < DateTime.now().weekday;
+    if (isPastDay && !inst.done && !inst.fija) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF475569),
+          content: Text('Esta actividad del ${_kSupDayNames[inst.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
+          action: SnackBarAction(
+            label: 'Mover de día',
+            textColor: const Color(0xFFFDE047),
+            onPressed: () => _openSupReprogramming(context, inst),
+          ),
+        ),
+      );
+      return;
+    }
     if (inst.tipoActividad == 'registro') {
       await MeetingRecordDialog.show(context: context, instance: inst, isReadOnly: isPastDay);
     } else {
@@ -2745,23 +2759,31 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   Widget _buildStatusPill(ActivityInstance item) {
     final isLocked = _isSupFutureDay(item.day) && !item.done;
+    final isPastMissedFixed = item.day < DateTime.now().weekday && !item.done && item.fija;
     final bg = item.done
         ? _kSupGreen.withValues(alpha: 0.12)
-        : (isLocked ? const Color(0xFFE2E8F0) : _kSupAmber.withValues(alpha: 0.12));
+        : (isLocked
+            ? const Color(0xFFE2E8F0)
+            : (isPastMissedFixed ? _kSupRed.withValues(alpha: 0.12) : _kSupAmber.withValues(alpha: 0.12)));
     final fg = item.done
         ? _kSupGreen
-        : (isLocked ? const Color(0xFF64748B) : _kSupAmber);
+        : (isLocked
+            ? const Color(0xFF64748B)
+            : (isPastMissedFixed ? _kSupRed : _kSupAmber));
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isLocked) ...[
-            Icon(Icons.lock_outline_rounded, size: 11, color: fg),
+          if (isLocked || isPastMissedFixed) ...[
+            Icon(isPastMissedFixed ? Icons.block_rounded : Icons.lock_outline_rounded, size: 11, color: fg),
             const SizedBox(width: 3),
           ],
-          Text(isLocked ? 'Próxima' : item.state, style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg)),
+          Text(
+            isLocked ? 'Próxima' : (isPastMissedFixed ? 'No hecha' : item.state),
+            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: fg),
+          ),
         ],
       ),
     );

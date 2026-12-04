@@ -32,8 +32,15 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
   @override
   void initState() {
     super.initState();
-    // Seleccionar por defecto un día diferente al actual dentro de la semana (Lun-Sáb)
-    _selectedTargetDay = widget.instance.day < 6 ? widget.instance.day + 1 : 1;
+    final today = DateTime.now().weekday;
+    // Seleccionar por defecto el primer día disponible (hoy o futuro, distinto al actual)
+    final validDays = _days
+        .map((d) => d['day'] as int)
+        .where((d) => d != widget.instance.day && (today > 6 || d >= today))
+        .toList();
+    _selectedTargetDay = validDays.isNotEmpty
+        ? validDays.first
+        : (widget.instance.day < 6 ? widget.instance.day + 1 : 1);
   }
 
   @override
@@ -115,13 +122,16 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                 runSpacing: 8,
                 children: _days.map((d) {
                   final dayNum = d['day'] as int;
+                  final today = DateTime.now().weekday;
+                  final isPast = today <= 6 && dayNum < today;
                   final isCurrent = dayNum == widget.instance.day;
+                  final isDisabled = isCurrent || isPast;
                   final isSelected = dayNum == _selectedTargetDay;
 
                   return ChoiceChip(
                     label: Text(d['name']),
                     selected: isSelected,
-                    onSelected: isCurrent
+                    onSelected: isDisabled
                         ? null
                         : (val) {
                             if (val) {
@@ -132,7 +142,7 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                     labelStyle: TextStyle(
                       color: isSelected
                           ? Colors.white
-                          : (isCurrent ? Colors.grey.shade400 : const Color(0xFF1E293B)),
+                          : (isDisabled ? Colors.grey.shade400 : const Color(0xFF1E293B)),
                       fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
                       fontSize: 12,
                     ),

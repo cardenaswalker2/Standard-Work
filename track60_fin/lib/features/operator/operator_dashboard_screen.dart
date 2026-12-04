@@ -146,6 +146,20 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       return;
     }
     final isPastDay = item.day < DateTime.now().weekday;
+    if (isPastDay && !item.done && !item.fija) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          backgroundColor: const Color(0xFF475569),
+          content: Text('Esta actividad del ${_kOpDayNames[item.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
+          action: SnackBarAction(
+            label: 'Mover de día',
+            textColor: const Color(0xFFFDE047),
+            onPressed: () => _openReprogramming(context, item),
+          ),
+        ),
+      );
+      return;
+    }
     if (item.tipoActividad == 'registro') {
       await MeetingRecordDialog.show(context: context, instance: item, isReadOnly: isPastDay);
       return;
@@ -1264,6 +1278,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
   Widget _buildStatusBadge(ActivityInstance item) {
     final st = _statusStyle(item);
     final isLocked = _isFutureDay(item.day) && !item.done;
+    final isPastMissedFixed = item.day < DateTime.now().weekday && !item.done && item.fija;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(
@@ -1274,13 +1289,21 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (isLocked) ...[
-            Icon(Icons.lock_outline_rounded, size: 11, color: st.accent),
+          if (isLocked || isPastMissedFixed) ...[
+            Icon(
+              isPastMissedFixed ? Icons.block_rounded : Icons.lock_outline_rounded,
+              size: 11,
+              color: isPastMissedFixed ? _kOpRed : st.accent,
+            ),
             const SizedBox(width: 3),
           ],
           Text(
-            isLocked ? 'Próxima' : item.state,
-            style: TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: st.accent),
+            isLocked ? 'Próxima' : (isPastMissedFixed ? 'No hecha' : item.state),
+            style: TextStyle(
+              fontSize: 10,
+              fontWeight: FontWeight.w800,
+              color: isPastMissedFixed ? _kOpRed : st.accent,
+            ),
           ),
         ],
       ),
