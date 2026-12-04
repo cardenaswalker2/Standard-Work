@@ -343,115 +343,283 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       'Seiketsu (Estandarizar)': 5,
       'Shitsuke (Disciplina)': 5,
     };
+    const quickAreas = ['Piso de Producción', 'Extrusión', 'Termoformado', 'Inyección', 'Calidad', 'Logística'];
+    bool showHistory = false;
+    bool createActionPlanToo = false;
+    bool saving = false;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setModalState) => Container(
-          height: MediaQuery.of(context).size.height * 0.85,
-          decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-          padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text('Ronda Gemba Walk & Auditoría 5S', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _kSupNavy)),
-                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+        builder: (ctx, setModalState) {
+          final prov = Provider.of<StandardWorkProvider>(ctx);
+          final avg = scores.values.reduce((a, b) => a + b) / scores.length;
+          final pctScore = (avg * 20).round();
+          final scoreColor = pctScore >= 85 ? _kSupGreen : (pctScore >= 65 ? _kSupAmber : _kSupRed);
+          final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+          final todayLogs = prov.gembaLogs.where((g) => (g['fecha']?.toString() ?? '') == todayStr).toList();
+
+          return Container(
+            height: MediaQuery.of(context).size.height * 0.88,
+            decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    const Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('Ronda Gemba Walk & Auditoría 5S', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: _kSupNavy)),
+                          Text('Registro diario conectado a Planta', style: TextStyle(fontSize: 11.5, color: _kSupMuted)),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: scoreColor.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text('$pctScore%', style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14, color: scoreColor)),
+                    ),
+                    const SizedBox(width: 4),
+                    IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                        decoration: BoxDecoration(
+                          color: todayLogs.isNotEmpty ? _kSupGreen.withValues(alpha: 0.09) : _kSupAmber.withValues(alpha: 0.09),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(
+                              todayLogs.isNotEmpty ? Icons.check_circle_rounded : Icons.schedule_rounded,
+                              size: 15,
+                              color: todayLogs.isNotEmpty ? _kSupGreen : _kSupAmber,
+                            ),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                todayLogs.isNotEmpty
+                                    ? 'Hoy ya hay ${todayLogs.length} ronda(s) registrada(s)'
+                                    : 'Pendiente ronda 5S de hoy ($todayStr)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w700,
+                                  color: todayLogs.isNotEmpty ? _kSupGreen : const Color(0xFFB45309),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    TextButton.icon(
+                      onPressed: () => setModalState(() => showHistory = !showHistory),
+                      icon: Icon(showHistory ? Icons.edit_note_rounded : Icons.history_rounded, size: 16),
+                      label: Text(showHistory ? 'Nueva Ronda' : 'Historial (${prov.gembaLogs.length})', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                    ),
+                  ],
+                ),
+                const Divider(),
+                if (showHistory)
+                  Expanded(
+                    child: prov.gembaLogs.isEmpty
+                        ? const Center(child: Text('Aún no hay rondas 5S registradas en esta planta.', style: TextStyle(color: _kSupMuted)))
+                        : ListView.separated(
+                            itemCount: prov.gembaLogs.length,
+                            separatorBuilder: (_, __) => const SizedBox(height: 8),
+                            itemBuilder: (_, idx) {
+                              final g = prov.gembaLogs[idx];
+                              final sc = (g['score'] as num?)?.toInt() ?? 100;
+                              final c = sc >= 85 ? _kSupGreen : (sc >= 65 ? _kSupAmber : _kSupRed);
+                              final area = g['area']?.toString() ?? 'Piso de Producción';
+                              final sup = g['supervisor']?.toString() ?? 'Supervisor';
+                              final fecha = g['fecha']?.toString() ?? '';
+                              final hall = g['hallazgos']?.toString() ?? '';
+                              return Container(
+                                padding: const EdgeInsets.all(12),
+                                decoration: BoxDecoration(
+                                  color: _kSupBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _kSupBorder),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Row(
+                                      children: [
+                                        Expanded(child: Text(area, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13))),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                                          child: Text('$sc%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: c)),
+                                        ),
+                                      ],
+                                    ),
+                                    const SizedBox(height: 3),
+                                    Text('$sup · $fecha', style: const TextStyle(fontSize: 11, color: _kSupMuted)),
+                                    if (g['seiri'] != null) ...[
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        'S1:${g['seiri']} · S2:${g['seiton']} · S3:${g['seiso']} · S4:${g['seiketsu']} · S5:${g['shitsuke']}',
+                                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _kSupNavy),
+                                      ),
+                                    ],
+                                    if (hall.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text('💬 $hall', style: const TextStyle(fontSize: 11.5, color: _kSupText)),
+                                    ],
+                                  ],
+                                ),
+                              );
+                            },
+                          ),
+                  )
+                else ...[
+                  Expanded(
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: quickAreas.map((a) {
+                              final sel = areaCtrl.text.trim() == a;
+                              return ChoiceChip(
+                                label: Text(a, style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: sel ? Colors.white : _kSupText)),
+                                selected: sel,
+                                selectedColor: _kSupNavy,
+                                backgroundColor: _kSupBg,
+                                onSelected: (_) => setModalState(() => areaCtrl.text = a),
+                              );
+                            }).toList(),
+                          ),
+                          const SizedBox(height: 10),
+                          TextField(
+                            controller: areaCtrl,
+                            decoration: InputDecoration(
+                              labelText: 'Área / Línea Auditada',
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                              isDense: true,
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          ...scores.keys.map((pillar) => Container(
+                                margin: const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                                decoration: BoxDecoration(
+                                  color: _kSupBg,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _kSupBorder),
+                                ),
+                                child: Row(
+                                  children: [
+                                    Expanded(
+                                      child: Text(pillar, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                                    ),
+                                    DropdownButton<int>(
+                                      value: scores[pillar],
+                                      underline: const SizedBox(),
+                                      items: [1, 2, 3, 4, 5]
+                                          .map((v) => DropdownMenuItem(value: v, child: Text('$v / 5', style: const TextStyle(fontWeight: FontWeight.w700))))
+                                          .toList(),
+                                      onChanged: (v) {
+                                        if (v != null) setModalState(() => scores[pillar] = v);
+                                      },
+                                    ),
+                                  ],
+                                ),
+                              )),
+                          const SizedBox(height: 8),
+                          TextField(
+                            controller: obsCtrl,
+                            maxLines: 3,
+                            decoration: InputDecoration(
+                              labelText: 'Hallazgos / Observaciones Gemba',
+                              hintText: 'Ej. Pasillo despejado, tablero 5S completo, novedad en línea 2...',
+                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                            ),
+                          ),
+                          const SizedBox(height: 8),
+                          CheckboxListTile(
+                            contentPadding: EdgeInsets.zero,
+                            dense: true,
+                            value: createActionPlanToo,
+                            activeColor: _kSupNavy,
+                            title: const Text('Generar Plan de Acción por hallazgo 5S', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                            subtitle: const Text('Abre el formulario de Plan al guardar la auditoría', style: TextStyle(fontSize: 11)),
+                            onChanged: (v) => setModalState(() => createActionPlanToo = v ?? false),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: saving
+                          ? null
+                          : () async {
+                              setModalState(() => saving = true);
+                              final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+                              final areaText = areaCtrl.text.trim().isEmpty ? 'Piso de Producción' : areaCtrl.text.trim();
+                              final obsText = obsCtrl.text.trim();
+                              await provider.submitGemba5SWalk(
+                                plantId: provider.currentUser?.plantId ?? 'PL-EXTRUSA',
+                                score: pctScore,
+                                notes: obsText.isNotEmpty ? '$areaText: $obsText' : areaText,
+                                area: areaText,
+                                seiri: scores['Seiri (Clasificar)'] ?? 5,
+                                seiton: scores['Seiton (Ordenar)'] ?? 5,
+                                seiso: scores['Seiso (Limpiar)'] ?? 5,
+                                seiketsu: scores['Seiketsu (Estandarizar)'] ?? 5,
+                                shitsuke: scores['Shitsuke (Disciplina)'] ?? 5,
+                                hallazgos: obsText,
+                              );
+                              if (ctx.mounted) {
+                                Navigator.pop(ctx);
+                              }
+                              if (context.mounted) {
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    backgroundColor: _kSupGreen,
+                                    content: Text('Ronda 5S registrada y sincronizada ($pctScore%)'),
+                                  ),
+                                );
+                                if (createActionPlanToo) {
+                                  await ActionPlanDialog.show(context: context);
+                                }
+                              }
+                            },
+                      icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
+                      label: Text(saving ? 'Guardando...' : 'Registrar Auditoría 5S ($pctScore%)', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _kSupNavy,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
                 ],
-              ),
-              const Divider(),
-              Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      TextField(
-                        controller: areaCtrl,
-                        decoration: InputDecoration(
-                          labelText: 'Área / Línea Auditada',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                          isDense: true,
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      ...scores.keys.map((pillar) => Container(
-                            margin: const EdgeInsets.only(bottom: 8),
-                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                            decoration: BoxDecoration(
-                              color: _kSupBg,
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: _kSupBorder),
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(pillar, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                                ),
-                                DropdownButton<int>(
-                                  value: scores[pillar],
-                                  underline: const SizedBox(),
-                                  items: [1, 2, 3, 4, 5]
-                                      .map((v) => DropdownMenuItem(value: v, child: Text('$v / 5', style: const TextStyle(fontWeight: FontWeight.w700))))
-                                      .toList(),
-                                  onChanged: (v) {
-                                    if (v != null) setModalState(() => scores[pillar] = v);
-                                  },
-                                ),
-                              ],
-                            ),
-                          )),
-                      const SizedBox(height: 8),
-                      TextField(
-                        controller: obsCtrl,
-                        maxLines: 3,
-                        decoration: InputDecoration(
-                          labelText: 'Hallazgos / Observaciones Gemba',
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 12),
-              SizedBox(
-                width: double.infinity,
-                child: ElevatedButton.icon(
-                  onPressed: () async {
-                    final provider = Provider.of<StandardWorkProvider>(context, listen: false);
-                    final avg = scores.values.reduce((a, b) => a + b) / scores.length;
-                    final pctScore = (avg * 20).round();
-                    await provider.submitGemba5SWalk(
-                      plantId: provider.currentUser?.plantId ?? 'ALL',
-                      score: pctScore,
-                      notes: '${areaCtrl.text.trim().isEmpty ? "General" : areaCtrl.text.trim()}: ${obsCtrl.text.trim()}',
-                    );
-                    if (ctx.mounted) {
-                      Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          backgroundColor: _kSupGreen,
-                          content: Text('Ronda 5S registrada ($pctScore%)'),
-                        ),
-                      );
-                    }
-                  },
-                  icon: const Icon(Icons.check_circle_rounded, color: Colors.white),
-                  label: const Text('Registrar Auditoría 5S', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: _kSupNavy,
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -683,16 +851,18 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
             icon: Icons.sync_rounded,
             onPressed: _refreshAll,
           ),
-          _headerIconButton(
-            tooltip: 'Banco Estándares 5S',
-            icon: Icons.photo_library_rounded,
-            onPressed: () => _showPhotoStandardsModal(context),
-          ),
-          _headerIconButton(
-            tooltip: 'Ronda Gemba 5S',
-            icon: Icons.checklist_rtl_rounded,
-            onPressed: () => _showGemba5SModal(context),
-          ),
+          if (isWide) ...[
+            _headerIconButton(
+              tooltip: 'Banco Estándares 5S',
+              icon: Icons.photo_library_rounded,
+              onPressed: () => _showPhotoStandardsModal(context),
+            ),
+            _headerIconButton(
+              tooltip: 'Ronda Gemba 5S',
+              icon: Icons.checklist_rtl_rounded,
+              onPressed: () => _showGemba5SModal(context),
+            ),
+          ],
           Stack(
             clipBehavior: Clip.none,
             children: [
@@ -732,19 +902,44 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 ),
             ],
           ),
-          _headerIconButton(
-            tooltip: 'Guía de Uso',
-            icon: Icons.help_outline_rounded,
-            onPressed: () => HelpGuideModal.show(context),
-          ),
-          _headerIconButton(
-            tooltip: 'Cerrar Sesión',
-            icon: Icons.logout_rounded,
-            onPressed: () {
-              provider.logout();
-              Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
-            },
-          ),
+          if (isWide) ...[
+            _headerIconButton(
+              tooltip: 'Guía de Uso',
+              icon: Icons.help_outline_rounded,
+              onPressed: () => HelpGuideModal.show(context),
+            ),
+            _headerIconButton(
+              tooltip: 'Cerrar Sesión',
+              icon: Icons.logout_rounded,
+              onPressed: () {
+                provider.logout();
+                Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+              },
+            ),
+          ] else
+            PopupMenuButton<String>(
+              tooltip: 'Más opciones',
+              icon: const Icon(Icons.more_vert_rounded, color: _kSupText),
+              onSelected: (val) {
+                if (val == '5s') {
+                  _showGemba5SModal(context);
+                } else if (val == 'banco') {
+                  _showPhotoStandardsModal(context);
+                } else if (val == 'help') {
+                  HelpGuideModal.show(context);
+                } else if (val == 'logout') {
+                  provider.logout();
+                  Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: '5s', child: Row(children: [Icon(Icons.checklist_rtl_rounded, size: 18), SizedBox(width: 8), Text('Ronda Gemba 5S')])),
+                PopupMenuItem(value: 'banco', child: Row(children: [Icon(Icons.photo_library_rounded, size: 18), SizedBox(width: 8), Text('Banco Estándares 5S')])),
+                PopupMenuItem(value: 'help', child: Row(children: [Icon(Icons.help_outline_rounded, size: 18), SizedBox(width: 8), Text('Guía de Uso')])),
+                PopupMenuDivider(),
+                PopupMenuItem(value: 'logout', child: Row(children: [Icon(Icons.logout_rounded, size: 18, color: _kSupRed), SizedBox(width: 8), Text('Cerrar Sesión', style: TextStyle(color: _kSupRed))])),
+              ],
+            ),
         ],
       ),
     );
@@ -1599,17 +1794,24 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Resumen KPI rápido del filtro actual
-          Row(
-            children: [
-              _buildSegKpiCard('Actividades', '$totalCount', _kSupNavy, Icons.assignment_outlined),
-              const SizedBox(width: 8),
-              _buildSegKpiCard('Completadas', '$doneCount', _kSupGreen, Icons.check_circle_outline_rounded),
-              const SizedBox(width: 8),
-              _buildSegKpiCard('Pendientes', '$pendingCount', _kSupAmber, Icons.schedule_rounded),
-              const SizedBox(width: 8),
-              _buildSegKpiCard('Por Validar', '${pendingReviews.length}', _kSupBlue, Icons.rate_review_outlined),
-            ],
+          // Resumen KPI rápido del filtro actual (responsivo, sin textos cortados)
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final isWideKpi = constraints.maxWidth >= 600;
+              final kpiWidth = isWideKpi
+                  ? (constraints.maxWidth - 24) / 4
+                  : (constraints.maxWidth - 8) / 2;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildSegKpiCard('Actividades', '$totalCount', _kSupNavy, Icons.assignment_outlined, width: kpiWidth),
+                  _buildSegKpiCard('Completadas', '$doneCount', _kSupGreen, Icons.check_circle_outline_rounded, width: kpiWidth),
+                  _buildSegKpiCard('Pendientes', '$pendingCount', _kSupAmber, Icons.schedule_rounded, width: kpiWidth),
+                  _buildSegKpiCard('Por Validar', '${pendingReviews.length}', _kSupBlue, Icons.rate_review_outlined, width: kpiWidth),
+                ],
+              );
+            },
           ),
           const SizedBox(height: 14),
 
@@ -2101,8 +2303,9 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     );
   }
 
-  Widget _buildSegKpiCard(String label, String value, Color color, IconData icon) {
-    return Expanded(
+  Widget _buildSegKpiCard(String label, String value, Color color, IconData icon, {double? width}) {
+    return SizedBox(
+      width: width,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
         decoration: BoxDecoration(
@@ -2126,7 +2329,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: _kSupMuted, fontWeight: FontWeight.w600)),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: _kSupMuted, fontWeight: FontWeight.w600)),
                 ],
               ),
             ),

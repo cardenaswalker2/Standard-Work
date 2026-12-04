@@ -680,6 +680,8 @@ class _PlantAdminDashboardTabState extends State<_PlantAdminDashboardTab> {
                 ),
               ),
             ),
+            const SizedBox(height: 16),
+            _buildGemba5SAuditsCard(provider, provider.currentUser?.plantId ?? 'ALL'),
           ] else if (_subTab == 1) ...[
             WeeklyTrendLineCard(
               values: weeklyTrend,
@@ -852,6 +854,116 @@ class _PlantAdminDashboardTabState extends State<_PlantAdminDashboardTab> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildGemba5SAuditsCard(StandardWorkProvider provider, String plantId) {
+    final logs = provider.gembaLogs.where((g) {
+      final gp = g['plantId']?.toString() ?? '';
+      return plantId == 'ALL' || gp.isEmpty || gp == plantId;
+    }).toList();
+    final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+    final todayDone = logs.any((g) => (g['fecha']?.toString() ?? '') == todayStr);
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E5EA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Auditorías 5S & Gemba Diarias', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F))),
+                    Text('Rondas registradas por los supervisores en piso', style: TextStyle(fontSize: 11.5, color: Color(0xFF8E8E93))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: (todayDone ? const Color(0xFF34C759) : const Color(0xFFFF9500)).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  todayDone ? 'Hoy: OK' : 'Hoy: Pendiente',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w800,
+                    color: todayDone ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (logs.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+              child: const Text(
+                'Aún no hay auditorías 5S registradas por los supervisores de esta planta.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+            )
+          else
+            ...logs.take(5).map((g) {
+              final sc = (g['score'] as num?)?.toInt() ?? 100;
+              final c = sc >= 85 ? const Color(0xFF16A34A) : (sc >= 65 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
+              final area = g['area']?.toString() ?? 'Piso de Producción';
+              final sup = g['supervisor']?.toString() ?? 'Supervisor';
+              final fecha = g['fecha']?.toString() ?? '';
+              final hall = g['hallazgos']?.toString() ?? '';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(area, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                          child: Text('$sc%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: c)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text('$sup · $fecha', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    if (g['seiri'] != null) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        'Seiri:${g['seiri']} · Seiton:${g['seiton']} · Seiso:${g['seiso']} · Seiketsu:${g['seiketsu']} · Shitsuke:${g['shitsuke']}',
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF002F6C)),
+                      ),
+                    ],
+                    if (hall.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('💬 $hall', style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
       ),
     );
   }

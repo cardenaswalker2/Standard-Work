@@ -20,6 +20,186 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
   String _selectedArea = 'Todas';
   String _searchQuery = '';
 
+  Future<void> _showReadOnlyVerifySheet(
+    BuildContext context,
+    ProPlanModel plan,
+    StandardWorkProvider provider,
+  ) async {
+    final obsCtrl = TextEditingController();
+    final adminName = provider.currentUser?.nombre ?? 'Admin de Planta';
+    final pctVal = (plan.porcentajeAvance * 100).clamp(0, 100).toInt();
+
+    await showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.only(
+          top: 18,
+          left: 20,
+          right: 20,
+          bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+        ),
+        constraints: BoxConstraints(maxHeight: MediaQuery.of(ctx).size.height * 0.88),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 5,
+                  decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(10)),
+                ),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(9),
+                    decoration: BoxDecoration(color: const Color(0xFF002F6C).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(12)),
+                    child: const Icon(Icons.verified_user_rounded, color: Color(0xFF002F6C), size: 22),
+                  ),
+                  const SizedBox(width: 10),
+                  const Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('Verificación de Plan de Planta', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF002F6C))),
+                        Text('Solo lectura del envío del colaborador', style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B))),
+                      ],
+                    ),
+                  ),
+                  IconButton(onPressed: () => Navigator.pop(ctx), icon: const Icon(Icons.close_rounded)),
+                ],
+              ),
+              const Divider(height: 20),
+              Text(
+                plan.plan.trim().isNotEmpty ? plan.plan.trim() : (plan.activityNombre ?? 'Plan de Acción'),
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  if (plan.activityNombre != null && plan.activityNombre!.trim().isNotEmpty)
+                    Chip(
+                      visualDensity: VisualDensity.compact,
+                      backgroundColor: const Color(0xFFEFF6FF),
+                      label: Text('📌 ${plan.activityNombre}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
+                    ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: const Color(0xFFF1F5F9),
+                    label: Text('👤 Responsable: ${plan.responsable}', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
+                  ),
+                  Chip(
+                    visualDensity: VisualDensity.compact,
+                    backgroundColor: const Color(0xFFECFDF5),
+                    label: Text('${plan.estado} · $pctVal%', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF16A34A))),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Área: ${plan.area} · Fecha Límite: ${plan.fechaCompromiso}', style: const TextStyle(fontSize: 12, color: Color(0xFF0F172A), fontWeight: FontWeight.w600)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Comentarios / Cierre:\n${(plan.comentarios ?? '').trim().isNotEmpty ? plan.comentarios!.trim() : 'Sin comentarios adicionales.'}',
+                      style: const TextStyle(fontSize: 12, color: Color(0xFF64748B), height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: obsCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: 'Observación de verificación (opcional)',
+                  hintText: 'Ej. Validado en planta / Ajustar evidencia...',
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        final obs = obsCtrl.text.trim();
+                        final prev = (plan.comentarios ?? '').trim();
+                        final tag = '[Obs. Admin ($adminName): ${obs.isNotEmpty ? obs : "Requiere ajuste"}]';
+                        final merged = prev.isNotEmpty ? '$prev\n$tag' : tag;
+                        await provider.updateProPlanStatus(
+                          planId: plan.id!,
+                          nuevoEstado: 'En Proceso',
+                          porcentajeAvance: 0.5,
+                          comentarios: merged,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.undo_rounded, size: 16, color: Color(0xFFD97706)),
+                      label: const Text('Solicitar Ajuste', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFFD97706))),
+                      style: OutlinedButton.styleFrom(
+                        side: const BorderSide(color: Color(0xFFD97706)),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: ElevatedButton.icon(
+                      onPressed: () async {
+                        final obs = obsCtrl.text.trim();
+                        final prev = (plan.comentarios ?? '').trim();
+                        final tag = obs.isNotEmpty ? '[Verificado por $adminName: $obs]' : '[Verificado por $adminName]';
+                        final merged = prev.isNotEmpty ? '$prev\n$tag' : tag;
+                        await provider.updateProPlanStatus(
+                          planId: plan.id!,
+                          nuevoEstado: 'Cumplido',
+                          porcentajeAvance: 1.0,
+                          comentarios: merged,
+                        );
+                        if (ctx.mounted) Navigator.pop(ctx);
+                      },
+                      icon: const Icon(Icons.verified_rounded, size: 16, color: Colors.white),
+                      label: const Text('Aprobar / Verificar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF16A34A),
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   void _confirmDeletePlan(BuildContext context, ProPlanModel plan, StandardWorkProvider provider) {
     showDialog(
       context: context,
@@ -287,6 +467,10 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                         : (hasOrigin ? plan.activityNombre!.trim() : 'Plan de Acción');
                     final respText = plan.responsable.trim().isNotEmpty ? plan.responsable.trim() : 'Sin asignar';
                     final dateText = plan.fechaCompromiso.trim().isNotEmpty ? plan.fechaCompromiso.trim() : 'Sin fecha';
+                    final curId = provider.currentUser?.id ?? '';
+                    final curName = provider.currentUser?.nombre ?? '';
+                    final isOwnPlan = plan.activityInstanceId == null &&
+                        (plan.creadoPor == curId || plan.creadoPor == curName || plan.creadoPor.isEmpty);
 
                     return Container(
                       decoration: BoxDecoration(
@@ -299,7 +483,13 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(14),
-                          onTap: () => ActionPlanDialog.show(context: context, existingPlan: plan),
+                          onTap: () {
+                            if (isOwnPlan) {
+                              ActionPlanDialog.show(context: context, existingPlan: plan);
+                            } else {
+                              _showReadOnlyVerifySheet(context, plan, provider);
+                            }
+                          },
                           child: IntrinsicHeight(
                             child: Row(
                               children: [
@@ -370,7 +560,7 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                                 style: TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: statusColor),
                                               ),
                                             ),
-                                            if (plan.id != null) ...[
+                                            if (isOwnPlan && plan.id != null) ...[
                                               const SizedBox(width: 4),
                                               IconButton(
                                                 icon: const Icon(Icons.delete_outline_rounded, size: 18, color: Color(0xFFDC2626)),
@@ -448,9 +638,9 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                               ),
                                             ),
                                             const SizedBox(width: 10),
-                                            const Text(
-                                              'Editar >',
-                                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
+                                            Text(
+                                              isOwnPlan ? 'Editar >' : 'Verificar >',
+                                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Color(0xFF0284C7)),
                                             ),
                                           ],
                                         ),

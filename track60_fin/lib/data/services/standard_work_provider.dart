@@ -380,26 +380,85 @@ class StandardWorkProvider with ChangeNotifier {
     notifyListeners();
   }
 
-  /// Ronda 5S / Gemba Walk
+  /// Ronda 5S / Gemba Walk (persistente en MongoDB + auditoría local)
   Future<void> submitGemba5SWalk({
     required String plantId,
     required int score,
     required String notes,
+    String area = 'Piso de Producción',
+    int seiri = 5,
+    int seiton = 5,
+    int seiso = 5,
+    int seiketsu = 5,
+    int shitsuke = 5,
+    String? hallazgos,
   }) async {
-    _gembaLogs.insert(0, {
-      'id': DateTime.now().millisecondsSinceEpoch,
+    final todayStr = DateTime.now().toIso8601String().substring(0, 10);
+    final cleanHallazgos = (hallazgos ?? notes).trim();
+    Map<String, dynamic> entry = {
+      'id': DateTime.now().millisecondsSinceEpoch.toString(),
       'supervisor': _currentUser?.nombre ?? 'Supervisor',
+      'supervisorId': _currentUser?.id ?? '',
       'plantId': plantId,
+      'area': area.trim().isEmpty ? 'Piso de Producción' : area.trim(),
       'score': score,
+      'seiri': seiri,
+      'seiton': seiton,
+      'seiso': seiso,
+      'seiketsu': seiketsu,
+      'shitsuke': shitsuke,
+      'hallazgos': cleanHallazgos,
       'notes': notes,
+      'fecha': todayStr,
       'timestamp': DateTime.now(),
-    });
+    };
+
+    try {
+      final res = await ApiClient.instance.post('/gemba-audits', {
+        'plantId': plantId,
+        'area': entry['area'],
+        'score': score,
+        'seiri': seiri,
+        'seiton': seiton,
+        'seiso': seiso,
+        'seiketsu': seiketsu,
+        'shitsuke': shitsuke,
+        'hallazgos': cleanHallazgos,
+        'fecha': todayStr,
+      });
+      if (res is Map) {
+        final data = res['data'] is Map ? Map<String, dynamic>.from(res['data'] as Map) : Map<String, dynamic>.from(res);
+        entry = {
+          'id': data['id']?.toString() ?? entry['id'],
+          'supervisor': data['supervisorNombre']?.toString() ?? entry['supervisor'],
+          'supervisorId': data['supervisorId']?.toString() ?? entry['supervisorId'],
+          'plantId': data['plantId']?.toString() ?? plantId,
+          'area': data['area']?.toString() ?? entry['area'],
+          'score': (data['score'] as num?)?.toInt() ?? score,
+          'seiri': (data['seiri'] as num?)?.toInt() ?? seiri,
+          'seiton': (data['seiton'] as num?)?.toInt() ?? seiton,
+          'seiso': (data['seiso'] as num?)?.toInt() ?? seiso,
+          'seiketsu': (data['seiketsu'] as num?)?.toInt() ?? seiketsu,
+          'shitsuke': (data['shitsuke'] as num?)?.toInt() ?? shitsuke,
+          'hallazgos': data['hallazgos']?.toString() ?? cleanHallazgos,
+          'notes': '${data['area'] ?? entry['area']}: ${data['hallazgos'] ?? cleanHallazgos}',
+          'fecha': data['fecha']?.toString() ?? todayStr,
+          'timestamp': data['createdAt'] != null
+              ? DateTime.tryParse(data['createdAt'].toString())?.toLocal() ?? DateTime.now()
+              : DateTime.now(),
+        };
+      }
+    } catch (_) {
+      // Mantiene registro local en memoria si no hay conexión
+    }
+
+    _gembaLogs.insert(0, entry);
 
     await _db.logAudit(AuditLogModel(
       userId: _currentUser?.id ?? 'SUPERVISOR',
       action: 'RONDA_5S_GEMBA',
       entity: 'AUDIT',
-      details: 'Ronda 5S en $plantId con calificación $score/100: $notes',
+      details: 'Ronda 5S en $plantId (${entry['area']}) con calificación $score/100: $cleanHallazgos',
       timestamp: DateTime.now(),
     ));
 
@@ -728,8 +787,9 @@ class StandardWorkProvider with ChangeNotifier {
             _safeCloudGet('/notifications'),
             _safeCloudGet('/announcements'),
             _safeCloudGet('/meeting-records${plantIdFilter != null ? "?plantId=$plantIdFilter" : ""}'),
+            _safeCloudGet('/gemba-audits${plantIdFilter != null ? "?plantId=$plantIdFilter" : ""}'),
           ])
-        : Future.value(List<dynamic>.filled(11, null));
+        : Future.value(List<dynamic>.filled(12, null));
 
     final results = await Future.wait<dynamic>([
       localUsersFuture,
@@ -762,6 +822,36 @@ class StandardWorkProvider with ChangeNotifier {
     final cloudNotifsRes = cloudResList[8];
     final cloudAnnouncements = cloudResList.length > 9 ? cloudResList[9] : null;
     final cloudMeetings = cloudResList.length > 10 ? cloudResList[10] : null;
+    final cloudGembaAudits = cloudResList.length > 11 ? cloudResList[11] : null;
+
+    if (cloudGembaAudits is List) {
+      _gembaLogs
+        ..clear()
+        ..addAll(cloudGembaAudits.whereType<Map>().map((item) {
+          final m = Map<String, dynamic>.from(item);
+          final areaStr = m['area']?.toString() ?? 'Piso de Producción';
+          final hallazgosStr = m['hallazgos']?.toString() ?? '';
+          return {
+            'id': m['id']?.toString() ?? '',
+            'supervisor': m['supervisorNombre']?.toString() ?? 'Supervisor',
+            'supervisorId': m['supervisorId']?.toString() ?? '',
+            'plantId': m['plantId']?.toString() ?? '',
+            'area': areaStr,
+            'score': (m['score'] as num?)?.toInt() ?? 100,
+            'seiri': (m['seiri'] as num?)?.toInt() ?? 5,
+            'seiton': (m['seiton'] as num?)?.toInt() ?? 5,
+            'seiso': (m['seiso'] as num?)?.toInt() ?? 5,
+            'seiketsu': (m['seiketsu'] as num?)?.toInt() ?? 5,
+            'shitsuke': (m['shitsuke'] as num?)?.toInt() ?? 5,
+            'hallazgos': hallazgosStr,
+            'notes': hallazgosStr.isNotEmpty ? '$areaStr: $hallazgosStr' : areaStr,
+            'fecha': m['fecha']?.toString() ?? '',
+            'timestamp': m['createdAt'] != null
+                ? DateTime.tryParse(m['createdAt'].toString())?.toLocal() ?? DateTime.now()
+                : DateTime.now(),
+          };
+        }));
+    }
 
     if (cloudMeetings is List) {
       _meetingRecords = cloudMeetings.whereType<Map>().map((item) {
