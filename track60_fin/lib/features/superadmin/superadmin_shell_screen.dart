@@ -3966,19 +3966,37 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
             ],
           ),
           const SizedBox(height: 6),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: accentColor.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(6),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: (first.fija ? const Color(0xFF475569) : const Color(0xFF0284C7)).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  first.fija ? '🔒 Fija' : '🔄 Flexible',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: first.fija ? const Color(0xFF475569) : const Color(0xFF0284C7),
+                  ),
+                ),
               ),
-              child: Text(
-                '$doneCount/${group.length} completadas',
-                style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                decoration: BoxDecoration(
+                  color: accentColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  '$doneCount/${group.length} completadas',
+                  style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: accentColor),
+                ),
               ),
-            ),
+            ],
           ),
         ],
       ),

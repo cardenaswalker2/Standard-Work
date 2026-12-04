@@ -1846,6 +1846,7 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
     final endCtrl = TextEditingController(text: act.timeEnd);
     final stepCtrl = TextEditingController();
     String priority = ['Alta', 'Media', 'Baja'].contains(act.prioridad) ? act.prioridad : 'Alta';
+    bool isFixed = act.fija;
     bool reqPlan = act.requierePlanAccion || act.planAccionObligatorio;
     bool planMandatory = act.planAccionObligatorio;
     final selectedDays = act.dias
@@ -1947,6 +1948,14 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                   SwitchListTile(
                     dense: true,
                     contentPadding: EdgeInsets.zero,
+                    title: const Text('Actividad Fija', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                    subtitle: const Text('No se puede reprogramar a otro día', style: TextStyle(fontSize: 11)),
+                    value: isFixed,
+                    onChanged: (v) => setDlgState(() => isFixed = v),
+                  ),
+                  SwitchListTile(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
                     title: const Text('Incluir Plan de Acción', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
                     value: reqPlan,
                     onChanged: (v) => setDlgState(() {
@@ -2031,7 +2040,7 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                         category: act.category,
                         timeStart: startCtrl.text.trim(),
                         timeEnd: endCtrl.text.trim(),
-                        fija: act.fija,
+                        fija: isFixed,
                         prioridad: priority,
                         tipoActividad: act.tipoActividad,
                         requierePlanAccion: reqPlan,
@@ -2237,6 +2246,10 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                           children: [
                             _corpChip(act.tipoActividad == 'registro' ? '👥 Reunión' : '⚡ Ejecución', const Color(0xFF002F6C)),
                             _corpChip('📅 ${_formatDaysLabel(act.dias)}', const Color(0xFF475569)),
+                            _corpChip(
+                              act.fija ? '🔒 Fija' : '🔄 Flexible',
+                              act.fija ? const Color(0xFF475569) : const Color(0xFF0284C7),
+                            ),
                             if (act.requierePlanAccion || act.planAccionObligatorio)
                               _corpChip(act.planAccionObligatorio ? '🚩 Plan Obligatorio' : '🚩 Con Plan', const Color(0xFFD97706)),
                             _corpChip(act.prioridad, act.prioridad == 'Alta' ? const Color(0xFFDC2626) : const Color(0xFF007AFF)),

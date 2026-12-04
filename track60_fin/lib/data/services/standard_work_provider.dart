@@ -2126,6 +2126,9 @@ class StandardWorkProvider with ChangeNotifier {
           ),
       ];
 
+      final isDaily = item.dias.split(',').length >= 4;
+      final isFixed = isDaily || item.tipo == 'registro';
+
       await dispatchCorporateActivity(
         nombre: item.nombre,
         descripcion: item.descripcion,
@@ -2133,7 +2136,7 @@ class StandardWorkProvider with ChangeNotifier {
         category: item.category,
         timeStart: item.timeStart,
         timeEnd: item.timeEnd,
-        fija: true,
+        fija: isFixed,
         dias: item.dias,
         prioridad: item.prioridad,
         subtasks: subtasks,
@@ -4086,7 +4089,7 @@ class StandardWorkProvider with ChangeNotifier {
       }
     } else {
       for (final inst in existing) {
-        await _db.updateInstance(inst.copyWith(
+        final updatedInst = inst.copyWith(
           nombre: nombre,
           descripcion: descripcion,
           area: area,
@@ -4100,7 +4103,17 @@ class StandardWorkProvider with ChangeNotifier {
           planAccionObligatorio: planAccionObligatorio,
           criteriosCumplimiento: criteriosCumplimiento ?? inst.criteriosCumplimiento,
           subtasksTotal: subCount,
-        ));
+        );
+        await _db.updateInstance(updatedInst);
+        final rInstId = inst.id != null ? _remoteInstanceIds[inst.id!] : null;
+        if (rInstId != null && hasToken) {
+          try {
+            await ApiClient.instance.put(
+              '/activities/instances/$rInstId',
+              _instanceToCloudMap(updatedInst, remoteActivityId: remoteActId),
+            );
+          } catch (_) {}
+        }
       }
     }
 
