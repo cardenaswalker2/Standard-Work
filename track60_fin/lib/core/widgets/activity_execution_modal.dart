@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
+import '../../data/services/cloudinary_service.dart';
 import '../../data/services/standard_work_provider.dart';
 import 'action_plan_dialog.dart';
 import 'activity_subtasks_modal.dart';
@@ -56,16 +57,41 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
   Future<void> _pickPhoto(ImageSource source) async {
     try {
       final picker = ImagePicker();
-      final XFile? file = await picker.pickImage(source: source, imageQuality: 85);
-      if (file != null && mounted) {
+      final XFile? file = await picker.pickImage(source: source, maxWidth: 1280, imageQuality: 78);
+      if (file == null || !mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          duration: Duration(seconds: 2),
+          backgroundColor: Color(0xFF002F6C),
+          content: Text('Subiendo fotografía a la nube...'),
+        ),
+      );
+      final cloudUrl = await CloudinaryService.instance.uploadXFile(file);
+      if (!mounted) return;
+      if (cloudUrl != null) {
+        setState(() => _photoPath = cloudUrl);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Color(0xFF16A34A),
+            content: Text('¡Fotografía subida con éxito!'),
+          ),
+        );
+      } else {
         setState(() => _photoPath = file.path);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            backgroundColor: Color(0xFFD97706),
+            content: Text('No se pudo subir a la nube; se guardó localmente.'),
+          ),
+        );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF475569),
-            content: Text('Las fotos en la nube aún no están habilitadas en el plan gratuito.'),
+          SnackBar(
+            backgroundColor: const Color(0xFF475569),
+            content: Text('No se pudo abrir la cámara/galería: $e'),
           ),
         );
       }
@@ -171,13 +197,18 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
     if (_photoPath == null) return const SizedBox.shrink();
 
     Widget img;
-    if (kIsWeb || _photoPath!.startsWith('assets/')) {
-      img = Image.asset(
-        _photoPath!.startsWith('assets/') ? _photoPath! : 'assets/images/fotos_track60/1F.jpg',
+    if (_photoPath!.startsWith('http://') || _photoPath!.startsWith('https://') || _photoPath!.startsWith('blob:')) {
+      img = Image.network(
+        _photoPath!,
         fit: BoxFit.cover,
+        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_rounded, color: Colors.grey),
       );
-    } else {
+    } else if (_photoPath!.startsWith('assets/')) {
+      img = Image.asset(_photoPath!, fit: BoxFit.cover);
+    } else if (!kIsWeb) {
       img = Image.file(File(_photoPath!), fit: BoxFit.cover);
+    } else {
+      img = const Icon(Icons.photo_rounded, color: Colors.grey);
     }
 
     return Container(
@@ -207,16 +238,18 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
               ],
             ),
           ),
-          IconButton(
-            icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
-            tooltip: 'Reemplazar fotografía',
-            onPressed: () => _pickPhoto(ImageSource.camera),
-          ),
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-            tooltip: 'Eliminar fotografía',
-            onPressed: () => setState(() => _photoPath = null),
-          ),
+          if (!widget.isReadOnly) ...[
+            IconButton(
+              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
+              tooltip: 'Reemplazar fotografía',
+              onPressed: () => _showPhotoSourceSheet(context),
+            ),
+            IconButton(
+              icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
+              tooltip: 'Eliminar fotografía',
+              onPressed: () => setState(() => _photoPath = null),
+            ),
+          ],
         ],
       ),
     );
@@ -398,27 +431,6 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                   const SizedBox(height: 16),
 
                   // 2. EVIDENCIA FOTOGRÁFICA
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 8),
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF1F5F9),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFCBD5E1)),
-                    ),
-                    child: const Row(
-                      children: [
-                        Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF475569)),
-                        SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            'Las fotos en la nube aún no están habilitadas (Plan Free); puedes dejar tu comentario como respaldo.',
-                            style: TextStyle(fontSize: 11, color: Color(0xFF475569), fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [

@@ -1,7 +1,9 @@
 import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
+import '../../data/services/cloudinary_service.dart';
 import '../../data/services/standard_work_provider.dart';
 import 'action_plan_dialog.dart';
 import 'activity_subtasks_modal.dart';
@@ -382,14 +384,22 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                       ),
                       child: Row(
                         children: [
-                          Icon(Icons.attachment_rounded, color: Colors.blue.shade700),
+                          if (_fotoAdjunto != null && (_fotoAdjunto!.startsWith('http://') || _fotoAdjunto!.startsWith('https://')))
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Image.network(_fotoAdjunto!, width: 42, height: 42, fit: BoxFit.cover),
+                            )
+                          else
+                            Icon(Icons.attachment_rounded, color: Colors.blue.shade700),
                           const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  _fotoAdjunto ?? 'Sin archivo adjunto',
+                                  _fotoAdjunto == null
+                                      ? 'Sin archivo adjunto'
+                                      : (_fotoAdjunto!.startsWith('http') ? 'Evidencia fotográfica adjunta' : _fotoAdjunto!),
                                   style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold),
                                 ),
                                 const Text('Fotografía del acta, minuta o estándar firmado', style: TextStyle(fontSize: 11, color: Colors.grey)),
@@ -398,10 +408,19 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                           ),
                           if (!widget.isReadOnly)
                             TextButton.icon(
-                              onPressed: () {
-                                setState(() {
-                                  _fotoAdjunto = 'acta_${DateTime.now().millisecondsSinceEpoch}.jpg';
-                                });
+                              onPressed: () async {
+                                final picker = ImagePicker();
+                                final xfile = await picker.pickImage(source: ImageSource.gallery, maxWidth: 1280, imageQuality: 78);
+                                if (xfile == null || !mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(duration: Duration(seconds: 2), backgroundColor: Color(0xFF002F6C), content: Text('Subiendo soporte a la nube...')),
+                                );
+                                final url = await CloudinaryService.instance.uploadXFile(xfile);
+                                if (mounted) {
+                                  setState(() {
+                                    _fotoAdjunto = url ?? xfile.name;
+                                  });
+                                }
                               },
                               icon: const Icon(Icons.camera_alt_rounded, size: 16),
                               label: const Text('Adjuntar'),

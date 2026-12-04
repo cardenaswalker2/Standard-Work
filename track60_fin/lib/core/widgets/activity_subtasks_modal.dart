@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
+import '../../data/services/cloudinary_service.dart';
 import '../../data/services/standard_work_provider.dart';
 
 class ActivitySubtasksModal extends StatefulWidget {
@@ -107,27 +108,6 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
               style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 6),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF1F5F9),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFCBD5E1)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline_rounded, size: 15, color: Color(0xFF475569)),
-                  SizedBox(width: 7),
-                  Expanded(
-                    child: Text(
-                      'Las fotos en la nube aún no están habilitadas (Plan Free). Puedes adjuntar una referencia o continuar con comentario.',
-                      style: TextStyle(fontSize: 11, color: Color(0xFF475569), fontWeight: FontWeight.w600),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 12),
             ListTile(
               leading: Container(
                 padding: const EdgeInsets.all(8),
@@ -138,9 +118,15 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
               subtitle: const Text('Abre la cámara del dispositivo', style: TextStyle(fontSize: 12)),
               onTap: () async {
                 Navigator.pop(ctx);
-                final xfile = await _picker.pickImage(source: ImageSource.camera, imageQuality: 85);
+                final xfile = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1280, imageQuality: 78);
                 if (xfile != null && mounted) {
-                  setState(() => _data[subtaskId]!['photo'] = xfile.path);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(duration: Duration(seconds: 2), backgroundColor: Color(0xFF002F6C), content: Text('Subiendo foto a la nube...')),
+                  );
+                  final url = await CloudinaryService.instance.uploadXFile(xfile);
+                  if (mounted) {
+                    setState(() => _data[subtaskId]!['photo'] = url ?? xfile.path);
+                  }
                 }
               },
             ),
@@ -154,9 +140,15 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
               subtitle: const Text('Adjunta una imagen guardada', style: TextStyle(fontSize: 12)),
               onTap: () async {
                 Navigator.pop(ctx);
-                final xfile = await _picker.pickImage(source: ImageSource.gallery, imageQuality: 85);
+                final xfile = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1280, imageQuality: 78);
                 if (xfile != null && mounted) {
-                  setState(() => _data[subtaskId]!['photo'] = xfile.path);
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(duration: Duration(seconds: 2), backgroundColor: Color(0xFF002F6C), content: Text('Subiendo foto a la nube...')),
+                  );
+                  final url = await CloudinaryService.instance.uploadXFile(xfile);
+                  if (mounted) {
+                    setState(() => _data[subtaskId]!['photo'] = url ?? xfile.path);
+                  }
                 }
               },
             ),
@@ -484,7 +476,7 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
                                           crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
                                             Text(
-                                              photo != null ? 'Foto adjunta' : 'Evidencia fotográfica (opcional en Plan Free)',
+                                              photo != null ? 'Foto adjunta' : 'Evidencia fotográfica',
                                               style: TextStyle(
                                                 fontSize: 11.5,
                                                 fontWeight: FontWeight.w600,
