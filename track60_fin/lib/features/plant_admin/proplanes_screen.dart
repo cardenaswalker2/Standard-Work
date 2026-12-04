@@ -20,154 +20,6 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
   String _selectedArea = 'Todas';
   String _searchQuery = '';
 
-  void _showAddPlanDialog(BuildContext context, StandardWorkProvider provider) {
-    final planCtrl = TextEditingController();
-    final respCtrl = TextEditingController();
-    final areaCtrl = TextEditingController(text: 'Operaciones');
-    final fechaCtrl = TextEditingController(
-      text: DateTime.now().add(const Duration(days: 2)).toIso8601String().substring(0, 10),
-    );
-    final comCtrl = TextEditingController();
-
-    // Lista de colaboradores para selector rápido
-    final users = provider.usersForCurrentPlant;
-    String? selectedUser = users.isNotEmpty ? users.first.nombre : null;
-
-    showDialog(
-      context: context,
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlgState) => AlertDialog(
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: const Row(
-            children: [
-              Icon(Icons.add_task_rounded, color: Color(0xFF002F6C)),
-              SizedBox(width: 8),
-              Text('Nuevo Plan / Compromiso', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-            ],
-          ),
-          content: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                TextField(
-                  controller: planCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Compromiso / Acción *',
-                    hintText: 'Ej. Ajuste de cuchilla de troquelado',
-                  ),
-                  maxLines: 2,
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: selectedUser,
-                  decoration: const InputDecoration(labelText: 'Responsable Asignado *'),
-                  items: users.map((u) => DropdownMenuItem(
-                    value: u.nombre,
-                    child: Text(
-                      '${u.nombre} (${u.cargo})',
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  )).toList(),
-                  onChanged: (val) {
-                    if (val != null) {
-                      setDlgState(() {
-                        selectedUser = val;
-                        respCtrl.text = val;
-                      });
-                    }
-                  },
-                ),
-                const SizedBox(height: 10),
-                DropdownButtonFormField<String>(
-                  isExpanded: true,
-                  initialValue: 'Operaciones',
-                  decoration: const InputDecoration(labelText: 'Área Operativa'),
-                  items: const [
-                    DropdownMenuItem(value: 'Operaciones', child: Text('Operaciones')),
-                    DropdownMenuItem(value: 'Extrusión', child: Text('Extrusión')),
-                    DropdownMenuItem(value: 'Termoformado', child: Text('Termoformado')),
-                    DropdownMenuItem(value: 'Inyección', child: Text('Inyección')),
-                    DropdownMenuItem(value: 'Calidad', child: Text('Calidad')),
-                    DropdownMenuItem(value: 'Mantenimiento', child: Text('Mantenimiento')),
-                    DropdownMenuItem(value: 'Logística', child: Text('Logística')),
-                    DropdownMenuItem(value: 'SST / EHS', child: Text('SST / EHS')),
-                  ],
-                  onChanged: (val) {
-                    if (val != null) areaCtrl.text = val;
-                  },
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: fechaCtrl,
-                  readOnly: true,
-                  onTap: () async {
-                    final now = DateTime.now();
-                    final picked = await showDatePicker(
-                      context: ctx,
-                      initialDate: now.add(const Duration(days: 2)),
-                      firstDate: now,
-                      lastDate: now.add(const Duration(days: 365)),
-                    );
-                    if (picked != null) {
-                      setDlgState(() {
-                        fechaCtrl.text = '${picked.year}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}';
-                      });
-                    }
-                  },
-                  decoration: const InputDecoration(
-                    labelText: 'Fecha Compromiso (Tocar para elegir)',
-                    prefixIcon: Icon(Icons.calendar_today_rounded, size: 18),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                TextField(
-                  controller: comCtrl,
-                  decoration: const InputDecoration(
-                    labelText: 'Comentarios / Instrucción Técnica',
-                    hintText: 'Detalles adicionales o repuestos requeridos',
-                  ),
-                  maxLines: 2,
-                ),
-              ],
-            ),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancelar', style: TextStyle(color: Color(0xFF64748B))),
-            ),
-            ElevatedButton(
-              onPressed: () async {
-                if (planCtrl.text.isNotEmpty) {
-                  final respFinal = selectedUser ?? respCtrl.text.trim();
-                  await provider.addProPlan(
-                    plan: planCtrl.text.trim(),
-                    responsable: respFinal.isNotEmpty ? respFinal : 'Responsable Turno',
-                    area: areaCtrl.text.trim(),
-                    fechaCompromiso: fechaCtrl.text.trim(),
-                    comentarios: comCtrl.text.trim(),
-                  );
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        backgroundColor: Color(0xFF16A34A),
-                        content: Text('¡Compromiso PROPLAN registrado con éxito!'),
-                      ),
-                    );
-                  }
-                }
-              },
-              style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C)),
-              child: const Text('Guardar Plan', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   void _confirmDeletePlan(BuildContext context, ProPlanModel plan, StandardWorkProvider provider) {
     showDialog(
       context: context,
@@ -190,8 +42,9 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
     );
   }
 
-  Widget _buildPlanKpi(String label, String value, Color color) {
-    return Expanded(
+  Widget _buildPlanKpi(String label, String value, Color color, {double? width}) {
+    return SizedBox(
+      width: width,
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
@@ -199,11 +52,23 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: const Color(0xFFE2E8F0)),
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: Row(
           children: [
-            Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
-            Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+            Container(
+              width: 4,
+              height: 24,
+              decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(4)),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(value, style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: color)),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
           ],
         ),
       ),
@@ -266,7 +131,16 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                       try {
                         await ProPlanesExcelService.instance.exportAndShareProPlanes(
                           plantId: provider.currentUser?.plantId,
+                          plansOverride: filtered,
                         );
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              backgroundColor: Color(0xFF16A34A),
+                              content: Text('Archivo Excel (proplanes_export.csv) generado.'),
+                            ),
+                          );
+                        }
                       } catch (e) {
                         if (context.mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Error al exportar: $e')));
@@ -283,7 +157,7 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                   ),
                   const SizedBox(width: 6),
                   ElevatedButton.icon(
-                    onPressed: () => _showAddPlanDialog(context, provider),
+                    onPressed: () => ActionPlanDialog.show(context: context),
                     icon: const Icon(Icons.add, size: 16, color: Colors.white),
                     label: const Text('Plan', style: TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
                     style: ElevatedButton.styleFrom(
@@ -294,78 +168,77 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                   ),
                 ],
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 10),
 
-              // Chips de Estado
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido', 'Vencido'].map((st) {
-                      final isSel = _selectedStatus == st;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: ChoiceChip(
-                          label: Text(st, style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
-                          selected: isSel,
-                          selectedColor: const Color(0xFF002F6C),
-                          backgroundColor: const Color(0xFFF8FAFC),
-                          labelStyle: TextStyle(color: isSel ? Colors.white : const Color(0xFF334155)),
-                          onSelected: (val) {
-                            if (val) setState(() => _selectedStatus = st);
-                          },
-                        ),
-                      );
-                    }).toList(),
+              // Selectores limpios de Estado y Área (sin desbordes en móvil)
+              Row(
+                children: [
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: _selectedStatus,
+                      isDense: true,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Estado',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                      ),
+                      items: ['Todos', 'Pendiente', 'En Proceso', 'Cumplido', 'Vencido']
+                          .map((st) => DropdownMenuItem(value: st, child: Text(st, style: const TextStyle(fontSize: 12))))
+                          .toList(),
+                      onChanged: (val) => setState(() => _selectedStatus = val ?? 'Todos'),
+                    ),
                   ),
-                ),
-              ),
-              const SizedBox(height: 6),
-
-              // Chips de Área
-              Align(
-                alignment: Alignment.centerLeft,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: areas.map((ar) {
-                      final isSel = _selectedArea == ar;
-                      return Padding(
-                        padding: const EdgeInsets.only(right: 6),
-                        child: FilterChip(
-                          label: Text(ar, style: TextStyle(fontSize: 11, fontWeight: isSel ? FontWeight.bold : FontWeight.w500)),
-                          selected: isSel,
-                          selectedColor: const Color(0xFFDBEAFE),
-                          backgroundColor: const Color(0xFFF8FAFC),
-                          onSelected: (val) {
-                            setState(() => _selectedArea = val ? ar : 'Todas');
-                          },
-                        ),
-                      );
-                    }).toList(),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: DropdownButtonFormField<String>(
+                      initialValue: areas.contains(_selectedArea) ? _selectedArea : 'Todas',
+                      isDense: true,
+                      isExpanded: true,
+                      decoration: InputDecoration(
+                        labelText: 'Área',
+                        filled: true,
+                        fillColor: const Color(0xFFF8FAFC),
+                        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: Color(0xFFCBD5E1))),
+                      ),
+                      items: areas
+                          .map((ar) => DropdownMenuItem(value: ar, child: Text(ar, style: const TextStyle(fontSize: 12), overflow: TextOverflow.ellipsis)))
+                          .toList(),
+                      onChanged: (val) => setState(() => _selectedArea = val ?? 'Todas'),
+                    ),
                   ),
-                ),
+                ],
               ),
             ],
           ),
         ),
 
-        // RESUMEN KPI DE PLANES
+        // RESUMEN KPI DE PLANES (responsivo, sin textos cortados)
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
-          child: Row(
-            children: [
-              _buildPlanKpi('Total', '${allPlans.length}', const Color(0xFF002F6C)),
-              const SizedBox(width: 8),
-              _buildPlanKpi('Pendientes', '${allPlans.where((p) => p.estado == 'Pendiente').length}', const Color(0xFFD97706)),
-              const SizedBox(width: 8),
-              _buildPlanKpi('En Proceso', '${allPlans.where((p) => p.estado == 'En Proceso').length}', const Color(0xFF0284C7)),
-              const SizedBox(width: 8),
-              _buildPlanKpi('Cumplidos', '${allPlans.where((p) => p.estado == 'Cumplido').length}', const Color(0xFF16A34A)),
-              const SizedBox(width: 8),
-              _buildPlanKpi('Vencidos', '${allPlans.where((p) => p.estado == 'Vencido' || p.isVencido).length}', const Color(0xFFDC2626)),
-            ],
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 620;
+              final itemWidth = isWide
+                  ? (constraints.maxWidth - 32) / 5
+                  : (constraints.maxWidth - 16) / 3;
+              return Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  _buildPlanKpi('Total', '${allPlans.length}', const Color(0xFF002F6C), width: itemWidth),
+                  _buildPlanKpi('Pendientes', '${allPlans.where((p) => p.estado == 'Pendiente').length}', const Color(0xFFD97706), width: itemWidth),
+                  _buildPlanKpi('En Proceso', '${allPlans.where((p) => p.estado == 'En Proceso').length}', const Color(0xFF0284C7), width: itemWidth),
+                  _buildPlanKpi('Cumplidos', '${allPlans.where((p) => p.estado == 'Cumplido').length}', const Color(0xFF16A34A), width: itemWidth),
+                  _buildPlanKpi('Vencidos', '${allPlans.where((p) => p.estado == 'Vencido' || p.isVencido).length}', const Color(0xFFDC2626), width: itemWidth),
+                ],
+              );
+            },
           ),
         ),
 
@@ -447,39 +320,42 @@ class _ProPlanesScreenState extends State<ProPlanesScreen> {
                                       crossAxisAlignment: CrossAxisAlignment.start,
                                       children: [
                                         Row(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
                                           children: [
-                                            Container(
-                                              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                              decoration: BoxDecoration(
-                                                color: const Color(0xFF002F6C).withValues(alpha: 0.08),
-                                                borderRadius: BorderRadius.circular(6),
-                                              ),
-                                              child: Text(
-                                                plan.area.isNotEmpty ? plan.area : 'Operaciones',
-                                                style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
-                                              ),
-                                            ),
-                                            const SizedBox(width: 6),
                                             Expanded(
-                                              child: Align(
-                                                alignment: Alignment.centerLeft,
-                                                child: Container(
-                                                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                                                  decoration: BoxDecoration(
-                                                    color: hasOrigin ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
-                                                    borderRadius: BorderRadius.circular(6),
-                                                  ),
-                                                  child: Text(
-                                                    hasOrigin ? '🔗 ${plan.activityNombre!.trim()}' : 'Plan de Planta',
-                                                    maxLines: 1,
-                                                    overflow: TextOverflow.ellipsis,
-                                                    style: TextStyle(
-                                                      fontSize: 10,
-                                                      fontWeight: FontWeight.w600,
-                                                      color: hasOrigin ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+                                              child: Wrap(
+                                                spacing: 6,
+                                                runSpacing: 6,
+                                                children: [
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    decoration: BoxDecoration(
+                                                      color: const Color(0xFF002F6C).withValues(alpha: 0.08),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      plan.area.isNotEmpty ? plan.area : 'Operaciones',
+                                                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.bold, color: Color(0xFF002F6C)),
                                                     ),
                                                   ),
-                                                ),
+                                                  Container(
+                                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                                    decoration: BoxDecoration(
+                                                      color: hasOrigin ? const Color(0xFFEFF6FF) : const Color(0xFFF1F5F9),
+                                                      borderRadius: BorderRadius.circular(6),
+                                                    ),
+                                                    child: Text(
+                                                      hasOrigin ? '🔗 ${plan.activityNombre!.trim()}' : 'Plan de Planta',
+                                                      maxLines: 1,
+                                                      overflow: TextOverflow.ellipsis,
+                                                      style: TextStyle(
+                                                        fontSize: 10,
+                                                        fontWeight: FontWeight.w600,
+                                                        color: hasOrigin ? const Color(0xFF1D4ED8) : const Color(0xFF64748B),
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ],
                                               ),
                                             ),
                                             const SizedBox(width: 8),

@@ -1,40 +1,34 @@
-import 'dart:io';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../database/database_helper.dart';
+import '../models/app_models.dart';
+import 'proplanes_excel_web.dart' if (dart.library.io) 'proplanes_excel_io.dart';
 
 class ProPlanesExcelService {
   ProPlanesExcelService._();
   static final ProPlanesExcelService instance = ProPlanesExcelService._();
 
-  /// Exporta los ProPlanes a un archivo CSV estructurado idéntico al Excel de SharePoint y lo comparte
-  Future<File> exportAndShareProPlanes({String? plantId}) async {
-    final plans = await DatabaseHelper.instance.getProPlans(plantId: plantId);
+  /// Exporta los ProPlanes a un archivo CSV compatible con Excel (Web y Móvil/APK)
+  Future<void> exportAndShareProPlanes({
+    String? plantId,
+    List<ProPlanModel>? plansOverride,
+  }) async {
+    final plans = plansOverride ?? await DatabaseHelper.instance.getProPlans(plantId: plantId);
 
     final sb = StringBuffer();
-    // Cabecera exacta solicitada
-    sb.writeln('ID;Plan/Compromiso;Responsable;Area;FechaCompromiso;Estado;Evidencia;Comentarios;Planta');
+    sb.writeln('ID;Plan/Compromiso;Responsable;Area;Origen;Avance;FechaCompromiso;Estado;Comentarios;Planta');
 
     for (final p in plans) {
-      final planEscaped = p.plan.replaceAll(';', ',').replaceAll('\n', ' ');
-      final respEscaped = p.responsable.replaceAll(';', ',');
-      final areaEscaped = p.area.replaceAll(';', ',');
-      final comEscaped = (p.comentarios ?? '').replaceAll(';', ',').replaceAll('\n', ' ');
-      final evidEscaped = (p.evidencia ?? '').replaceAll(';', ',');
+      final planEscaped = p.plan.replaceAll(';', ',').replaceAll('\n', ' ').trim();
+      final respEscaped = p.responsable.replaceAll(';', ',').trim();
+      final areaEscaped = p.area.replaceAll(';', ',').trim();
+      final origenEscaped = (p.activityNombre ?? 'Plan de Planta').replaceAll(';', ',').trim();
+      final avancePct = '${(p.porcentajeAvance * 100).clamp(0, 100).toInt()}%';
+      final comEscaped = (p.comentarios ?? '').replaceAll(';', ',').replaceAll('\n', ' ').trim();
 
-      sb.writeln('${p.id ?? 0};$planEscaped;$respEscaped;$areaEscaped;${p.fechaCompromiso};${p.estado};$evidEscaped;$comEscaped;${p.plantId}');
+      sb.writeln(
+        '${p.id ?? 0};$planEscaped;$respEscaped;$areaEscaped;$origenEscaped;$avancePct;${p.fechaCompromiso};${p.estado};$comEscaped;${p.plantId}',
+      );
     }
 
-    final tempDir = await getTemporaryDirectory();
-    final file = File('${tempDir.path}/proplanes_export.csv');
-    await file.writeAsString(sb.toString(), encoding: SystemEncoding());
-
-    await Share.shareXFiles(
-      [XFile(file.path)],
-      subject: 'Reporte Oficial PROPLANES · Grupo Darnel',
-      text: 'Adjunto se envía el reporte consolidado de compromisos operativos y planes de acción PROPLANES.',
-    );
-
-    return file;
+    await exportProPlanesPlatform(sb.toString(), 'proplanes_export.csv');
   }
 }

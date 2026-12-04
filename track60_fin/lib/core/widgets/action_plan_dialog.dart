@@ -44,7 +44,20 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
   late final TextEditingController _fechaCtrl;
   late final TextEditingController _comentariosCtrl;
   late double _avance;
+  late String _selectedArea;
   bool _isSaving = false;
+
+  static const List<String> _kAreas = [
+    'Operaciones',
+    'Operación y Ejecución',
+    'Extrusión',
+    'Termoformado',
+    'Inyección',
+    'Calidad',
+    'Mantenimiento',
+    'Logística',
+    'SST / EHS',
+  ];
 
   @override
   void initState() {
@@ -66,6 +79,8 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
     );
     _comentariosCtrl = TextEditingController(text: p?.comentarios ?? '');
     _avance = p?.porcentajeAvance ?? (widget.isMandatoryForActivity ? 1.0 : 0.0);
+    final initialArea = p?.area ?? widget.instance?.area ?? provider.currentUser?.area ?? 'Operaciones';
+    _selectedArea = _kAreas.contains(initialArea) ? initialArea : 'Operaciones';
   }
 
   @override
@@ -116,7 +131,7 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
           plantId: resolvedPlant,
           plan: _descCtrl.text.trim(),
           responsable: _respCtrl.text.trim(),
-          area: widget.instance?.area ?? user?.area ?? 'Operaciones',
+          area: widget.instance?.area ?? _selectedArea,
           fechaCompromiso: _fechaCtrl.text.trim(),
           activityInstanceId: widget.instance?.id,
           activityId: widget.instance?.activityId,
@@ -262,12 +277,52 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
                     const SizedBox(height: 14),
                     _buildLabel('Responsable *'),
                     const SizedBox(height: 6),
+                    if (!isEditing && widget.instance == null) ...[
+                      Builder(
+                        builder: (ctx) {
+                          final plantUsers = Provider.of<StandardWorkProvider>(ctx, listen: false).usersForCurrentPlant;
+                          if (plantUsers.isNotEmpty) {
+                            final names = plantUsers.map((u) => u.nombre).toSet().toList();
+                            final currentMatch = names.contains(_respCtrl.text.trim()) ? _respCtrl.text.trim() : null;
+                            return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: DropdownButtonFormField<String>(
+                                initialValue: currentMatch,
+                                isExpanded: true,
+                                decoration: _inputDecoration('Seleccionar colaborador de planta', Icons.group_outlined),
+                                items: names
+                                    .map((n) => DropdownMenuItem(value: n, child: Text(n, overflow: TextOverflow.ellipsis)))
+                                    .toList(),
+                                onChanged: (val) {
+                                  if (val != null) setState(() => _respCtrl.text = val);
+                                },
+                              ),
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
+                    ],
                     TextFormField(
                       controller: _respCtrl,
                       readOnly: isEditing,
                       decoration: _inputDecoration('Nombre del responsable', Icons.person_outline_rounded),
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
                     ),
+                    if (!isEditing && widget.instance == null) ...[
+                      const SizedBox(height: 14),
+                      _buildLabel('Área Operativa'),
+                      const SizedBox(height: 6),
+                      DropdownButtonFormField<String>(
+                        initialValue: _selectedArea,
+                        isExpanded: true,
+                        decoration: _inputDecoration('Área Operativa', Icons.category_outlined),
+                        items: _kAreas.map((a) => DropdownMenuItem(value: a, child: Text(a))).toList(),
+                        onChanged: (val) {
+                          if (val != null) setState(() => _selectedArea = val);
+                        },
+                      ),
+                    ],
                     const SizedBox(height: 14),
                     _buildLabel('Fecha Planeada *'),
                     const SizedBox(height: 6),

@@ -2110,7 +2110,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   final _catCtrl = TextEditingController(text: 'Operación Estándar');
   final _horaIniCtrl = TextEditingController(text: '07:00');
   final _horaFinCtrl = TextEditingController(text: '08:00');
-  bool _fija = true;
+  bool _fija = false;
   String _tipoActividad = 'ejecucion'; // 'ejecucion' o 'registro'
   bool _requierePlanAccion = false;
   bool _planAccionObligatorio = false;
@@ -2141,7 +2141,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       _catCtrl.text = '5S y Seguridad';
       _horaIniCtrl.text = '07:00';
       _horaFinCtrl.text = '07:45';
-      _fija = true;
+      _fija = false;
       _subtasks.clear();
       _subtasks.addAll([
         ActivitySubtaskModel(activityId: 0, orden: 1, nombre: 'Despeje de pasillo y zona de bobinado', descripcion: 'Garantizar que no existan obstáculos ni restos de plástico en el suelo', requiereFoto: true, requiereComentario: true),
@@ -2564,7 +2564,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                         _areaCtrl.text = tmpl.area;
                                         _catCtrl.text = tmpl.category;
                                         _prioridad = tmpl.prioridad;
-                                        _fija = tmpl.fija;
+                                        _fija = false;
                                         _tipoActividad = tmpl.tipoActividad;
                                         _planAccionObligatorio = tmpl.planAccionObligatorio;
                                         _requierePlanAccion = tmpl.planAccionObligatorio;
@@ -2763,16 +2763,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                 }),
                               );
                             }).toList(),
-                          ),
-                          const SizedBox(height: 10),
-                          Container(
-                            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14), border: Border.all(color: const Color(0xFFE5E5EA))),
-                            child: SwitchListTile(
-                              title: const Text('Actividad Fija Inmutable', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
-                              value: _fija,
-                              activeThumbColor: const Color(0xFF002F6C),
-                              onChanged: (val) => setSheetState(() => _fija = val),
-                            ),
                           ),
                           const SizedBox(height: 10),
                           Container(
