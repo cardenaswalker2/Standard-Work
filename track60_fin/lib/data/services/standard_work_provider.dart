@@ -2513,12 +2513,7 @@ class StandardWorkProvider with ChangeNotifier {
   }) async {
     final instance = _instances.firstWhere((i) => i.id == instanceId);
 
-    // 1. Validación de fotografía obligatoria
-    if (instance.reqFoto && (fotoPath == null || fotoPath.trim().isEmpty)) {
-      return 'Esta actividad exige adjuntar una fotografía como evidencia obligatoria antes de finalizar.';
-    }
-
-    // 2. Validación fundamental: Plan de acción obligatorio
+    // 1. Validación fundamental: Plan de acción obligatorio
     if (instance.planAccionObligatorio) {
       final relatedPlan = _proPlans.firstWhere(
         (p) => p.activityInstanceId == instanceId || (p.activityId != null && p.activityId == instance.activityId),

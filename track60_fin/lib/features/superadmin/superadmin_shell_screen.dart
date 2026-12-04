@@ -4729,7 +4729,6 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
   void _showSubtaskDialog({int? editIndex}) {
     final titleCtrl = TextEditingController(text: editIndex != null ? _subtasks[editIndex].nombre : '');
     final descCtrl = TextEditingController(text: editIndex != null ? _subtasks[editIndex].descripcion : '');
-    bool reqFoto = editIndex != null ? _subtasks[editIndex].requiereFoto : true;
     bool reqComentario = editIndex != null ? _subtasks[editIndex].requiereComentario : true;
 
     showDialog(
@@ -4765,17 +4764,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                   ),
                 ),
                 const SizedBox(height: 14),
-                const Text('Requisitos de Evidencia Obligatoria:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
+                const Text('Requisitos de Evidencia:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12)),
                 const SizedBox(height: 6),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  dense: true,
-                  title: const Text('📷 Requiere Foto de Evidencia', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold)),
-                  subtitle: const Text('El colaborador debe tomar foto en vivo', style: TextStyle(fontSize: 11)),
-                  value: reqFoto,
-                  activeColor: const Color(0xFF0284C7),
-                  onChanged: (val) => setDlgState(() => reqFoto = val),
-                ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
@@ -4799,7 +4789,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                     orden: editIndex != null ? editIndex + 1 : _subtasks.length + 1,
                     nombre: titleCtrl.text.trim(),
                     descripcion: descCtrl.text.trim(),
-                    requiereFoto: reqFoto,
+                    requiereFoto: false,
                     requiereComentario: reqComentario,
                   );
                   if (editIndex != null) {
@@ -5471,27 +5461,42 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       ),
                     ],
                   ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
+                  Row(
                     children: dayNames.entries.map((e) {
                       final isSelected = _selectedDays.contains(e.key);
-                      return FilterChip(
-                        label: Text(e.value, style: TextStyle(fontSize: 12, fontWeight: isSelected ? FontWeight.bold : FontWeight.normal, color: isSelected ? Colors.white : const Color(0xFF1D1D1F))),
-                        selected: isSelected,
-                        selectedColor: const Color(0xFF002F6C),
-                        backgroundColor: Colors.white,
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                        side: BorderSide(color: isSelected ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
-                        onSelected: (val) {
-                          setState(() {
-                            if (val) {
-                              _selectedDays.add(e.key);
-                            } else if (_selectedDays.length > 1) {
-                              _selectedDays.remove(e.key);
-                            }
-                          });
-                        },
+                      return Expanded(
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 2),
+                          child: InkWell(
+                            borderRadius: BorderRadius.circular(10),
+                            onTap: () {
+                              setState(() {
+                                if (isSelected) {
+                                  if (_selectedDays.length > 1) _selectedDays.remove(e.key);
+                                } else {
+                                  _selectedDays.add(e.key);
+                                }
+                              });
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 9),
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                color: isSelected ? const Color(0xFF002F6C) : Colors.white,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: isSelected ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                              ),
+                              child: Text(
+                                e.value,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: isSelected ? FontWeight.w800 : FontWeight.w600,
+                                  color: isSelected ? Colors.white : const Color(0xFF1D1D1F),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
                       );
                     }).toList(),
                   ),
@@ -5504,7 +5509,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       border: Border.all(color: const Color(0xFFE5E5EA)),
                     ),
                     child: SwitchListTile(
-                      title: const Text('Actividad Fija Inmutable', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                      title: const Text('Actividad Fija', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                       subtitle: const Text('No se puede reprogramar sin autorización', style: TextStyle(fontSize: 11)),
                       value: _fija,
                       activeThumbColor: const Color(0xFF002F6C),
@@ -5564,16 +5569,22 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       Expanded(
                         flex: 2,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (_selectedDays.isEmpty) {
-                              setState(() => _formError = 'Selecciona al menos un día de la semana.');
-                              return;
-                            }
-                            setState(() {
-                              _formError = null;
-                              _wizardStep = 2;
-                            });
-                          },
+                          onPressed: _isSaving
+                              ? null
+                              : () {
+                                  if (_selectedDays.isEmpty) {
+                                    setState(() => _formError = 'Selecciona al menos un día de la semana.');
+                                    return;
+                                  }
+                                  if (_tipoActividad == 'registro') {
+                                    _dispatch();
+                                  } else {
+                                    setState(() {
+                                      _formError = null;
+                                      _wizardStep = 2;
+                                    });
+                                  }
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: const Color(0xFF002F6C),
                             padding: const EdgeInsets.symmetric(vertical: 14),
@@ -5581,7 +5592,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                           ),
                           child: Text(
                             _tipoActividad == 'registro'
-                                ? 'Siguiente: Datos de Reunión →'
+                                ? (_isSaving ? 'Guardando...' : 'Crear y Asignar')
                                 : 'Siguiente: Subtareas →',
                             style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
                           ),
@@ -5590,71 +5601,14 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                     ],
                   ),
                 ]),
-                const SizedBox(height: 10),
-                ..._buildAccordionStep(
-                  stepIndex: 2,
-                  title: _tipoActividad == 'registro' ? '3. Datos de Reunión y Envío' : '3. Subtareas y Envío',
-                  summary: _tipoActividad == 'registro'
-                      ? 'Campos precargados del acta de reunión'
-                      : '${_subtasks.length} paso(s) configurados',
-                  isCompleted: false,
-                  children: [
-                  if (_tipoActividad == 'registro') ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFEFF6FF),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFBFDBFE)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.groups_rounded, color: Color(0xFF002F6C), size: 20),
-                          SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              'Pre-configura opcionalmente los campos que verá el responsable al abrir el Registro / Reunión:',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF002F6C)),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    TextField(
-                      controller: _meetParticipantesCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Participantes / Asistentes esperados (opcional)',
-                        prefixIcon: Icon(Icons.group_rounded, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _meetObservacionesCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Agenda, notas u observaciones iniciales (opcional)',
-                        prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _meetCompromisosCtrl,
-                      maxLines: 2,
-                      decoration: const InputDecoration(
-                        labelText: 'Compromisos base o acuerdos esperados (opcional)',
-                        prefixIcon: Icon(Icons.check_circle_outline_rounded, size: 18),
-                      ),
-                    ),
-                    const SizedBox(height: 10),
-                    TextField(
-                      controller: _meetResponsablesCtrl,
-                      decoration: const InputDecoration(
-                        labelText: 'Responsables de cumplimiento (opcional)',
-                        prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-                      ),
-                    ),
-                  ] else ...[
+                if (_tipoActividad != 'registro') ...[
+                  const SizedBox(height: 10),
+                  ..._buildAccordionStep(
+                    stepIndex: 2,
+                    title: '3. Subtareas y Envío',
+                    summary: '${_subtasks.length} paso(s) configurados',
+                    isCompleted: false,
+                    children: [
                   // PASO 3: SUBTAREAS Y REQUISITOS (EJECUCIÓN OPERATIVA)
                   Container(
                     padding: const EdgeInsets.all(12),
@@ -5780,7 +5734,6 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                         );
                       },
                     ),
-                  ],
                   const SizedBox(height: 22),
                   Row(
                     children: [
@@ -5823,6 +5776,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                     ],
                   ),
                 ]),
+                ],
                 const SizedBox(height: 16),
               ],
             ),

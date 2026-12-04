@@ -1101,18 +1101,25 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
               final pctVal = (p.porcentajeAvance * 100).toInt();
 
               return InkWell(
-                onTap: () => ActionPlanDialog.show(context: context, existingPlan: p),
+                onTap: isDone
+                    ? () => ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            backgroundColor: Color(0xFF475569),
+                            content: Text('Este plan ya está Cumplido y no se puede volver a editar.'),
+                          ),
+                        )
+                    : () => ActionPlanDialog.show(context: context, existingPlan: p),
                 borderRadius: BorderRadius.circular(16),
                 child: Container(
                   margin: const EdgeInsets.only(bottom: 10),
-                  padding: const EdgeInsets.all(14),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
                   decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(16), border: Border.all(color: _kOpBorder)),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          Expanded(child: Text(titleText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 14, color: _kOpText))),
+                          Expanded(child: Text(titleText, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, color: _kOpText))),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                             decoration: BoxDecoration(
@@ -1123,33 +1130,27 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(height: 4),
                       Text('Responsable: $respText · Fecha Planeada: $dateText',
                           style: const TextStyle(fontSize: 11.5, color: _kOpMuted)),
                       if ((p.comentarios ?? '').trim().isNotEmpty) ...[
-                        const SizedBox(height: 4),
+                        const SizedBox(height: 3),
                         Text('Cierre: ${(p.comentarios ?? '').trim()}', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: _kOpText)),
                       ],
-                      const SizedBox(height: 8),
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(4),
-                        child: LinearProgressIndicator(
-                          value: p.porcentajeAvance.clamp(0.0, 1.0),
-                          minHeight: 5,
-                          backgroundColor: const Color(0xFFF1F5F9),
-                          valueColor: AlwaysStoppedAnimation<Color>(isDone ? _kOpGreen : _kOpBlue),
-                        ),
-                      ),
                       const SizedBox(height: 6),
                       Row(
                         children: [
-                          const Icon(Icons.edit_outlined, size: 14, color: _kOpBlue),
+                          Icon(
+                            isDone ? Icons.lock_outline_rounded : Icons.edit_outlined,
+                            size: 14,
+                            color: isDone ? _kOpGreen : _kOpBlue,
+                          ),
                           const SizedBox(width: 4),
-                          const Expanded(
+                          Expanded(
                             child: Text(
-                              'Toca para editar avance o cierre',
+                              isDone ? 'Completado · Solo lectura' : 'Toca para editar avance o cierre',
                               overflow: TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 11, color: _kOpBlue, fontWeight: FontWeight.w700),
+                              style: TextStyle(fontSize: 11, color: isDone ? _kOpGreen : _kOpBlue, fontWeight: FontWeight.w700),
                             ),
                           ),
                           if (!isDone)
@@ -1158,7 +1159,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                               icon: const Icon(Icons.check_circle_outline_rounded, size: 15, color: _kOpGreen),
                               label: const Text('Cumplir', style: TextStyle(fontSize: 11.5, color: _kOpGreen, fontWeight: FontWeight.w700)),
                             ),
-                          if (p.id != null)
+                          if (!isDone && p.id != null)
                             IconButton(
                               tooltip: 'Eliminar Plan',
                               visualDensity: VisualDensity.compact,

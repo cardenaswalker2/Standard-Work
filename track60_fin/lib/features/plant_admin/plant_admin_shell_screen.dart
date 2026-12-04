@@ -2385,7 +2385,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   void _addSubtaskDialog() {
     final nameCtrl = TextEditingController();
     final descCtrl = TextEditingController();
-    bool reqFoto = false;
     bool reqComentario = true;
 
     showDialog(
@@ -2401,11 +2400,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
               const SizedBox(height: 8),
               TextField(controller: descCtrl, decoration: const InputDecoration(labelText: 'Instrucción operativa')),
               const SizedBox(height: 12),
-              SwitchListTile(
-                title: const Text('Requiere Foto de Evidencia', style: TextStyle(fontSize: 13)),
-                value: reqFoto,
-                onChanged: (val) => setSubState(() => reqFoto = val),
-              ),
               SwitchListTile(
                 title: const Text('Requiere Comentario', style: TextStyle(fontSize: 13)),
                 value: reqComentario,
@@ -2424,7 +2418,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                       orden: _subtasks.length + 1,
                       nombre: nameCtrl.text.trim(),
                       descripcion: descCtrl.text.trim(),
-                      requiereFoto: reqFoto,
+                      requiereFoto: false,
                       requiereComentario: reqComentario,
                     ));
                   });
@@ -2961,22 +2955,40 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                           const SizedBox(height: 12),
                           const Text('Días que aplica', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                           const SizedBox(height: 6),
-                          Wrap(
-                            spacing: 6,
+                          Row(
                             children: dayNames.entries.map((e) {
                               final isSel = _selectedDays.contains(e.key);
-                              return FilterChip(
-                                label: Text(e.value, style: TextStyle(fontSize: 12, fontWeight: isSel ? FontWeight.bold : FontWeight.normal, color: isSel ? Colors.white : const Color(0xFF1D1D1F))),
-                                selected: isSel,
-                                selectedColor: const Color(0xFF002F6C),
-                                backgroundColor: Colors.white,
-                                onSelected: (val) => setSheetState(() {
-                                  if (val) {
-                                    _selectedDays.add(e.key);
-                                  } else if (_selectedDays.length > 1) {
-                                    _selectedDays.remove(e.key);
-                                  }
-                                }),
+                              return Expanded(
+                                child: Padding(
+                                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(10),
+                                    onTap: () => setSheetState(() {
+                                      if (isSel) {
+                                        if (_selectedDays.length > 1) _selectedDays.remove(e.key);
+                                      } else {
+                                        _selectedDays.add(e.key);
+                                      }
+                                    }),
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(vertical: 9),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: isSel ? const Color(0xFF002F6C) : Colors.white,
+                                        borderRadius: BorderRadius.circular(10),
+                                        border: Border.all(color: isSel ? const Color(0xFF002F6C) : const Color(0xFFE5E5EA)),
+                                      ),
+                                      child: Text(
+                                        e.value,
+                                        style: TextStyle(
+                                          fontSize: 11.5,
+                                          fontWeight: isSel ? FontWeight.w800 : FontWeight.w600,
+                                          color: isSel ? Colors.white : const Color(0xFF1D1D1F),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               );
                             }).toList(),
                           ),
@@ -3028,88 +3040,41 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                               Expanded(
                                 flex: 2,
                                 child: ElevatedButton(
-                                  onPressed: () {
+                                  onPressed: () async {
                                     if (_selectedDays.isEmpty) {
                                       ScaffoldMessenger.of(sheetCtx).showSnackBar(
                                         const SnackBar(backgroundColor: Color(0xFFDC2626), content: Text('Selecciona al menos un día.')),
                                       );
                                       return;
                                     }
-                                    setSheetState(() => _wizardStep = 2);
+                                    if (_tipoActividad == 'registro') {
+                                      final ok = await _saveActivity();
+                                      if (ok && sheetCtx.mounted) Navigator.of(sheetCtx).pop();
+                                    } else {
+                                      setSheetState(() => _wizardStep = 2);
+                                    }
                                   },
                                   style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C), padding: const EdgeInsets.symmetric(vertical: 14), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
-                                  child: const Text('Siguiente: Subtareas →', style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700)),
+                                  child: Text(
+                                    _tipoActividad == 'registro'
+                                        ? (editingActivity != null ? 'Guardar Cambios' : 'Crear y Programar')
+                                        : 'Siguiente: Subtareas →',
+                                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700),
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                         ]),
-                        const SizedBox(height: 10),
-                        ..._buildPlantAccordionStep(
-                          stepIndex: 2,
-                          setSheetState: setSheetState,
-                          title: _tipoActividad == 'registro' ? '3. Datos de Reunión y Envío' : '3. Subtareas y Envío',
-                          summary: _tipoActividad == 'registro'
-                              ? 'Campos precargados del acta de reunión'
-                              : '${_subtasks.length} paso(s) configurados',
-                          isCompleted: false,
-                          children: [
-                          if (_tipoActividad == 'registro') ...[
-                            Container(
-                              padding: const EdgeInsets.all(12),
-                              decoration: BoxDecoration(
-                                color: const Color(0xFFEFF6FF),
-                                borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: const Color(0xFFBFDBFE)),
-                              ),
-                              child: const Row(
-                                children: [
-                                  Icon(Icons.groups_rounded, color: Color(0xFF002F6C), size: 20),
-                                  SizedBox(width: 10),
-                                  Expanded(
-                                    child: Text(
-                                      'Pre-configura opcionalmente los campos que verá el responsable al abrir el Registro / Reunión:',
-                                      style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: Color(0xFF002F6C)),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _meetParticipantesCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Participantes / Asistentes esperados (opcional)',
-                                prefixIcon: Icon(Icons.group_rounded, size: 18),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _meetObservacionesCtrl,
-                              maxLines: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Agenda, notas u observaciones iniciales (opcional)',
-                                prefixIcon: Icon(Icons.edit_note_rounded, size: 18),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _meetCompromisosCtrl,
-                              maxLines: 2,
-                              decoration: const InputDecoration(
-                                labelText: 'Compromisos base o acuerdos esperados (opcional)',
-                                prefixIcon: Icon(Icons.check_circle_outline_rounded, size: 18),
-                              ),
-                            ),
-                            const SizedBox(height: 10),
-                            TextField(
-                              controller: _meetResponsablesCtrl,
-                              decoration: const InputDecoration(
-                                labelText: 'Responsables de cumplimiento (opcional)',
-                                prefixIcon: Icon(Icons.person_outline_rounded, size: 18),
-                              ),
-                            ),
-                          ] else ...[
+                        if (_tipoActividad != 'registro') ...[
+                          const SizedBox(height: 10),
+                          ..._buildPlantAccordionStep(
+                            stepIndex: 2,
+                            setSheetState: setSheetState,
+                            title: '3. Subtareas y Envío',
+                            summary: '${_subtasks.length} paso(s) configurados',
+                            isCompleted: false,
+                            children: [
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
@@ -3158,7 +3123,6 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                 );
                               },
                             ),
-                          ],
                           const SizedBox(height: 20),
                           Row(
                             children: [
@@ -3185,6 +3149,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                             ],
                           ),
                         ]),
+                        ],
                       ],
                     ),
                   ),

@@ -1,10 +1,6 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
-import '../../data/services/cloudinary_service.dart';
 import '../../data/services/standard_work_provider.dart';
 
 class ActivitySubtasksModal extends StatefulWidget {
@@ -22,25 +18,13 @@ class ActivitySubtasksModal extends StatefulWidget {
 }
 
 class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
-  final ImagePicker _picker = ImagePicker();
   List<ActivitySubtaskModel> _subtasks = [];
   bool _loading = true;
   bool _submitting = false;
   int? _expandedSubtaskId;
 
-  // { subtaskId: { 'done': bool, 'photo': String?, 'comment': String, 'measurement': double? } }
+  // { subtaskId: { 'done': bool, 'comment': String, 'measurement': double? } }
   final Map<int, Map<String, dynamic>> _data = {};
-
-  final List<String> _catalogPhotos = [
-    'assets/images/fotos_track60/1F.jpg',
-    'assets/images/fotos_track60/2F.jpg',
-    'assets/images/fotos_track60/3F.jpg',
-    'assets/images/fotos_track60/4F.jpg',
-    'assets/images/fotos_track60/5F.jpg',
-    'assets/images/fotos_track60/6F.jpg',
-    'assets/images/fotos_track60/7F.jpg',
-    'assets/images/fotos_track60/8F.jpg',
-  ];
 
   @override
   void initState() {
@@ -89,122 +73,6 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
     }
   }
 
-  void _showPhotoOptionsDialog(int subtaskId) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) => Container(
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-        ),
-        padding: const EdgeInsets.all(20),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Text(
-              'Capturar Evidencia Fotográfica',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 6),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFF002F6C).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.camera_alt_rounded, color: Color(0xFF002F6C)),
-              ),
-              title: const Text('Tomar Foto con Cámara', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text('Abre la cámara del dispositivo', style: TextStyle(fontSize: 12)),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final xfile = await _picker.pickImage(source: ImageSource.camera, maxWidth: 1280, imageQuality: 78);
-                if (xfile != null && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(duration: Duration(seconds: 2), backgroundColor: Color(0xFF002F6C), content: Text('Subiendo foto a la nube...')),
-                  );
-                  final url = await CloudinaryService.instance.uploadXFile(xfile);
-                  if (mounted) {
-                    setState(() => _data[subtaskId]!['photo'] = url ?? xfile.path);
-                  }
-                }
-              },
-            ),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFF0284C7).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.photo_library_rounded, color: Color(0xFF0284C7)),
-              ),
-              title: const Text('Seleccionar de Galería', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text('Adjunta una imagen guardada', style: TextStyle(fontSize: 12)),
-              onTap: () async {
-                Navigator.pop(ctx);
-                final xfile = await _picker.pickImage(source: ImageSource.gallery, maxWidth: 1280, imageQuality: 78);
-                if (xfile != null && mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(duration: Duration(seconds: 2), backgroundColor: Color(0xFF002F6C), content: Text('Subiendo foto a la nube...')),
-                  );
-                  final url = await CloudinaryService.instance.uploadXFile(xfile);
-                  if (mounted) {
-                    setState(() => _data[subtaskId]!['photo'] = url ?? xfile.path);
-                  }
-                }
-              },
-            ),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(color: const Color(0xFF16A34A).withValues(alpha: 0.1), borderRadius: BorderRadius.circular(8)),
-                child: const Icon(Icons.factory_rounded, color: Color(0xFF16A34A)),
-              ),
-              title: const Text('Fotos Estándar de Planta (Catálogo)', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
-              subtitle: const Text('Selecciona una toma de referencia', style: TextStyle(fontSize: 12)),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showCatalogSelector(subtaskId);
-              },
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showCatalogSelector(int subtaskId) {
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Catálogo de Fotos de Planta', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold)),
-        content: SizedBox(
-          width: double.maxFinite,
-          child: GridView.builder(
-            shrinkWrap: true,
-            itemCount: _catalogPhotos.length,
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              crossAxisSpacing: 8,
-              mainAxisSpacing: 8,
-            ),
-            itemBuilder: (context, idx) {
-              final photo = _catalogPhotos[idx];
-              return InkWell(
-                onTap: () {
-                  setState(() => _data[subtaskId]!['photo'] = photo);
-                  Navigator.pop(ctx);
-                },
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: Image.asset(photo, fit: BoxFit.cover),
-                ),
-              );
-            },
-          ),
-        ),
-      ),
-    );
-  }
-
   String? _validateStep(ActivitySubtaskModel s, Map<String, dynamic> d) {
     if (s.requiereComentario && ((d['comment'] as String?)?.trim().isEmpty ?? true)) {
       return 'Escribe el comentario u observación de este paso.';
@@ -242,44 +110,6 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
       if (_validateStep(s, d) != null) return false;
     }
     return true;
-  }
-
-  Widget _buildPhotoThumbnail(String path) {
-    if (path.startsWith('assets/')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.asset(path, width: 56, height: 56, fit: BoxFit.cover),
-      );
-    }
-    if (kIsWeb || path.startsWith('http://') || path.startsWith('https://') || path.startsWith('blob:')) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.network(
-          path,
-          width: 56,
-          height: 56,
-          fit: BoxFit.cover,
-          errorBuilder: (_, __, ___) => _brokenThumb(),
-        ),
-      );
-    }
-    final file = File(path);
-    if (file.existsSync()) {
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(8),
-        child: Image.file(file, width: 56, height: 56, fit: BoxFit.cover),
-      );
-    }
-    return _brokenThumb();
-  }
-
-  Widget _brokenThumb() {
-    return Container(
-      width: 56,
-      height: 56,
-      decoration: BoxDecoration(color: Colors.grey.shade200, borderRadius: BorderRadius.circular(8)),
-      child: const Icon(Icons.photo_camera_rounded, size: 22, color: Colors.grey),
-    );
   }
 
   @override
@@ -464,42 +294,6 @@ class _ActivitySubtasksModalState extends State<ActivitySubtasksModal> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                if (s.requiereFoto) ...[
-                                  Row(
-                                    children: [
-                                      if (photo != null && photo.isNotEmpty) ...[
-                                        _buildPhotoThumbnail(photo),
-                                        const SizedBox(width: 10),
-                                      ],
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(
-                                              photo != null ? 'Foto adjunta' : 'Evidencia fotográfica',
-                                              style: TextStyle(
-                                                fontSize: 11.5,
-                                                fontWeight: FontWeight.w600,
-                                                color: photo != null ? const Color(0xFF16A34A) : const Color(0xFF475569),
-                                              ),
-                                            ),
-                                            const SizedBox(height: 4),
-                                            OutlinedButton.icon(
-                                              onPressed: () => _showPhotoOptionsDialog(sid),
-                                              icon: const Icon(Icons.add_a_photo_rounded, size: 14),
-                                              label: Text(photo != null ? 'Cambiar Foto' : 'Adjuntar Foto'),
-                                              style: OutlinedButton.styleFrom(
-                                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                                                textStyle: const TextStyle(fontSize: 11),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 10),
-                                ],
                                 if (s.requiereMedicion) ...[
                                   Row(
                                     children: [

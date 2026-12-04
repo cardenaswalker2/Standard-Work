@@ -51,7 +51,7 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
           children: [
             Icon(Icons.lock_rounded, color: Color(0xFFDC2626)),
             SizedBox(width: 8),
-            Text('Actividad Fija Inmutable'),
+            Text('Actividad Fija'),
           ],
         ),
         content: const Text(
@@ -141,7 +141,7 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
               ),
               const SizedBox(height: 18),
               const Text(
-                'Motivo justificado (Requerido por supervisión):',
+                'Motivo (opcional):',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
               ),
               const SizedBox(height: 6),
@@ -149,7 +149,7 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                 controller: _motivoController,
                 maxLines: 3,
                 decoration: InputDecoration(
-                  hintText: 'Explica claramente por qué se requiere mover esta actividad...',
+                  hintText: 'Opcional: escribe por qué se mueve esta actividad...',
                   hintStyle: TextStyle(fontSize: 12, color: Colors.grey.shade400),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(10),
@@ -162,12 +162,6 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                   filled: true,
                   fillColor: const Color(0xFFF8FAFC),
                 ),
-                validator: (val) {
-                  if (val == null || val.trim().length < 6) {
-                    return 'El motivo debe tener al menos 6 caracteres.';
-                  }
-                  return null;
-                },
               ),
             ],
           ),
@@ -181,7 +175,8 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
         ElevatedButton(
           onPressed: () {
             if (_formKey.currentState!.validate()) {
-              widget.onConfirm(_selectedTargetDay, _motivoController.text.trim());
+              final motivo = _motivoController.text.trim();
+              widget.onConfirm(_selectedTargetDay, motivo.isEmpty ? 'Reprogramada dentro de la semana' : motivo);
               Navigator.pop(context);
             }
           },

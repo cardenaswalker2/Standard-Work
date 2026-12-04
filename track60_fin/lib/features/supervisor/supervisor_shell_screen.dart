@@ -62,9 +62,9 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   String _teamSearch = '';
 
   // Filtros Seguimiento
-  String _segStatusFilter = 'Todas'; // Todas, Pendientes, Completadas, Por Validar
+  String _segStatusFilter = 'Todas'; // Todas, Pendientes, Completadas
   String? _segOperatorId;
-  int _segDayFilter = 0;
+  int _segDayFilter = DateTime.now().weekday.clamp(1, 6);
 
   // Filtros Planes
   String _planFilter = 'Todos';
@@ -1831,12 +1831,10 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     final totalCount = baseFiltered.length;
     final doneCount = baseFiltered.where((i) => i.done).length;
     final pendingCount = baseFiltered.where((i) => !i.done).length;
-    final toValidateCount = baseFiltered.where((i) => i.state == 'Reportada' || reviewsByInstance.containsKey(i.id)).length;
 
     final list = baseFiltered.where((i) {
       if (_segStatusFilter == 'Pendientes' && i.done) return false;
       if (_segStatusFilter == 'Completadas' && !i.done) return false;
-      if (_segStatusFilter == 'Por Validar' && i.state != 'Reportada' && !reviewsByInstance.containsKey(i.id)) return false;
       return true;
     }).toList()
       ..sort((a, b) => a.day.compareTo(b.day));
@@ -1845,7 +1843,6 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       'Todas': 'Todas ($totalCount)',
       'Pendientes': 'Pendientes ($pendingCount)',
       'Completadas': 'Completadas ($doneCount)',
-      'Por Validar': 'Por Validar ($toValidateCount)',
     };
 
     return RefreshIndicator(
@@ -1853,192 +1850,17 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Resumen KPI rápido del filtro actual (responsivo, sin textos cortados)
-          LayoutBuilder(
-            builder: (context, constraints) {
-              final isWideKpi = constraints.maxWidth >= 600;
-              final kpiWidth = isWideKpi
-                  ? (constraints.maxWidth - 24) / 4
-                  : (constraints.maxWidth - 8) / 2;
-              return Wrap(
-                spacing: 8,
-                runSpacing: 8,
-                children: [
-                  _buildSegKpiCard('Actividades', '$totalCount', _kSupNavy, Icons.assignment_outlined, width: kpiWidth),
-                  _buildSegKpiCard('Completadas', '$doneCount', _kSupGreen, Icons.check_circle_outline_rounded, width: kpiWidth),
-                  _buildSegKpiCard('Pendientes', '$pendingCount', _kSupAmber, Icons.schedule_rounded, width: kpiWidth),
-                  _buildSegKpiCard('Por Validar', '${pendingReviews.length}', _kSupBlue, Icons.rate_review_outlined, width: kpiWidth),
-                ],
-              );
-            },
+          // Resumen KPI rápido del filtro actual (3 tarjetas en 1 fila)
+          Row(
+            children: [
+              Expanded(child: _buildSegKpiCard('Actividades', '$totalCount', _kSupNavy, Icons.assignment_outlined)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildSegKpiCard('Completadas', '$doneCount', _kSupGreen, Icons.check_circle_outline_rounded)),
+              const SizedBox(width: 8),
+              Expanded(child: _buildSegKpiCard('Pendientes', '$pendingCount', _kSupAmber, Icons.schedule_rounded)),
+            ],
           ),
           const SizedBox(height: 14),
-
-          if (_loadingExecutions)
-            const Padding(
-              padding: EdgeInsets.only(bottom: 12),
-              child: LinearProgressIndicator(),
-            )
-          else if (pendingReviews.isNotEmpty) ...[
-            Container(
-              padding: const EdgeInsets.all(14),
-              decoration: BoxDecoration(
-                color: const Color(0xFFFFFBEB),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: _kSupAmber.withValues(alpha: 0.45)),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      const Icon(Icons.rate_review_rounded, color: _kSupAmber, size: 18),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'Evidencias por Validar (${pendingReviews.length})',
-                          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 13, color: _kSupText),
-                        ),
-                      ),
-                      const Text(
-                        'Toca para revisar y aprobar',
-                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: _kSupMuted),
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: 10),
-                  ...reviewsByInstance.entries.take(5).map((entry) {
-                    final revs = entry.value;
-                    final firstRev = revs.first;
-                    final ownerName = (firstRev.userId.isEmpty || firstRev.userId == 'UNASSIGNED')
-                        ? 'Sin asignar'
-                        : (usersById[firstRev.userId]?.nombre ?? firstRev.userId);
-                    final matchedInst = provider.instances.where((i) => i.id == entry.key).firstOrNull;
-                    final instLabel = matchedInst != null
-                        ? '${matchedInst.nombre} (${_kSupDayNames[matchedInst.day] ?? ""})'
-                        : 'Actividad asignada';
-                    final comments = revs
-                        .map((r) => (r.comentario ?? '').trim())
-                        .where((c) => c.isNotEmpty)
-                        .toList();
-                    return InkWell(
-                      onTap: () {
-                        if (matchedInst != null) {
-                          ActivityInspectionSheet.show(
-                            context,
-                            instance: matchedInst,
-                            ownerName: ownerName,
-                          ).then((_) => _refreshAll());
-                        } else {
-                          _inspectEvidenceModal(context, firstRev);
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: _kSupAmber.withValues(alpha: 0.25)),
-                        ),
-                        child: Row(
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(7),
-                              decoration: BoxDecoration(
-                                color: _kSupBlue.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Icon(Icons.fact_check_outlined, size: 16, color: _kSupBlue),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: Text(
-                                          '$ownerName · $instLabel',
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _kSupText),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 6),
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: _kSupAmber.withValues(alpha: 0.14),
-                                          borderRadius: BorderRadius.circular(8),
-                                        ),
-                                        child: Text(
-                                          '${revs.length} ${revs.length == 1 ? 'paso' : 'pasos'}',
-                                          style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Color(0xFFB45309)),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  if (comments.isNotEmpty) ...[
-                                    const SizedBox(height: 3),
-                                    Text(
-                                      '💬 ${comments.join(' · ')}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(fontSize: 11, color: _kSupMuted),
-                                    ),
-                                  ],
-                                ],
-                              ),
-                            ),
-                            const SizedBox(width: 8),
-                            Container(
-                              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                              decoration: BoxDecoration(
-                                color: _kSupBlue.withValues(alpha: 0.1),
-                                borderRadius: BorderRadius.circular(8),
-                              ),
-                              child: const Text('Revisar >', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _kSupBlue)),
-                            ),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                  ...orphanReviews.take(2).map((rev) {
-                    final ownerName = usersById[rev.userId]?.nombre ?? rev.userId;
-                    return InkWell(
-                      onTap: () => _inspectEvidenceModal(context, rev),
-                      borderRadius: BorderRadius.circular(12),
-                      child: Container(
-                        margin: const EdgeInsets.only(bottom: 6),
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                        decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(12)),
-                        child: Row(
-                          children: [
-                            const Icon(Icons.rate_review_outlined, size: 17, color: _kSupBlue),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                '$ownerName · Subtarea #${rev.subtaskId}',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                              ),
-                            ),
-                            const Text('Revisar >', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: _kSupBlue)),
-                          ],
-                        ),
-                      ),
-                    );
-                  }),
-                ],
-              ),
-            ),
-            const SizedBox(height: 14),
-          ],
 
           if (baseFiltered.any((i) => i.state == 'Reprogramada' || (i.orig != null && i.orig != i.day))) ...[
             () {
@@ -2104,7 +1926,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
             child: Row(
-              children: ['Todas', 'Pendientes', 'Completadas', 'Por Validar'].map((lbl) {
+              children: ['Todas', 'Pendientes', 'Completadas'].map((lbl) {
                 final selected = _segStatusFilter == lbl;
                 return Padding(
                   padding: const EdgeInsets.only(right: 6),
@@ -2355,42 +2177,29 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(fontSize: 11, color: _kSupMuted),
                               ),
-                              if (inst.subtasksTotal > 0 || hasPendingValidation) ...[
+                              if (inst.subtasksTotal > 0) ...[
                                 const SizedBox(height: 5),
                                 Wrap(
                                   spacing: 6,
                                   runSpacing: 4,
                                   children: [
-                                    if (inst.subtasksTotal > 0)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: inst.subtasksReported >= inst.subtasksTotal
-                                              ? _kSupGreen.withValues(alpha: 0.1)
-                                              : const Color(0xFFF1F5F9),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: Text(
-                                          '${inst.subtasksReported}/${inst.subtasksTotal} pasos',
-                                          style: TextStyle(
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.w700,
-                                            color: inst.subtasksReported >= inst.subtasksTotal ? _kSupGreen : _kSupMuted,
-                                          ),
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                      decoration: BoxDecoration(
+                                        color: inst.subtasksReported >= inst.subtasksTotal
+                                            ? _kSupGreen.withValues(alpha: 0.1)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        '${inst.subtasksReported}/${inst.subtasksTotal} pasos',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w700,
+                                          color: inst.subtasksReported >= inst.subtasksTotal ? _kSupGreen : _kSupMuted,
                                         ),
                                       ),
-                                    if (hasPendingValidation)
-                                      Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
-                                        decoration: BoxDecoration(
-                                          color: _kSupBlue.withValues(alpha: 0.1),
-                                          borderRadius: BorderRadius.circular(6),
-                                        ),
-                                        child: const Text(
-                                          'Por validar',
-                                          style: TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: _kSupBlue),
-                                        ),
-                                      ),
+                                    ),
                                   ],
                                 ),
                               ],
@@ -2671,17 +2480,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                                     style: const TextStyle(fontSize: 11.5, color: _kSupText),
                                   ),
                                 ],
-                                const SizedBox(height: 8),
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: p.porcentajeAvance.clamp(0.0, 1.0),
-                                    minHeight: 5,
-                                    backgroundColor: const Color(0xFFF1F5F9),
-                                    valueColor: AlwaysStoppedAnimation<Color>(statusColor),
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
+                                const SizedBox(height: 6),
                                 Row(
                                   children: [
                                     Icon(

@@ -1,10 +1,6 @@
-import 'dart:io';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
-import '../../data/services/cloudinary_service.dart';
 import '../../data/services/standard_work_provider.dart';
 import 'action_plan_dialog.dart';
 import 'activity_subtasks_modal.dart';
@@ -37,7 +33,6 @@ class ActivityExecutionModal extends StatefulWidget {
 
 class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
   final _commentCtrl = TextEditingController();
-  String? _photoPath;
   bool _isSubmitting = false;
 
   @override
@@ -52,207 +47,6 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
   void dispose() {
     _commentCtrl.dispose();
     super.dispose();
-  }
-
-  Future<void> _pickPhoto(ImageSource source) async {
-    try {
-      final picker = ImagePicker();
-      final XFile? file = await picker.pickImage(source: source, maxWidth: 1280, imageQuality: 78);
-      if (file == null || !mounted) return;
-
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          duration: Duration(seconds: 2),
-          backgroundColor: Color(0xFF002F6C),
-          content: Text('Subiendo fotografía a la nube...'),
-        ),
-      );
-      final cloudUrl = await CloudinaryService.instance.uploadXFile(file);
-      if (!mounted) return;
-      if (cloudUrl != null) {
-        setState(() => _photoPath = cloudUrl);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFF16A34A),
-            content: Text('¡Fotografía subida con éxito!'),
-          ),
-        );
-      } else {
-        setState(() => _photoPath = file.path);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            backgroundColor: Color(0xFFD97706),
-            content: Text('No se pudo subir a la nube; se guardó localmente.'),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            backgroundColor: const Color(0xFF475569),
-            content: Text('No se pudo abrir la cámara/galería: $e'),
-          ),
-        );
-      }
-    }
-  }
-
-  void _showPhotoSourceSheet(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.transparent,
-      builder: (sheetCtx) => Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 38,
-                height: 4,
-                decoration: BoxDecoration(color: Colors.grey.shade300, borderRadius: BorderRadius.circular(999)),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Adjuntar Evidencia Fotográfica',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F)),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                'Elige cómo deseas cargar la foto de soporte',
-                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
-              ),
-              const SizedBox(height: 16),
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.of(sheetCtx).pop();
-                        _pickPhoto(ImageSource.camera);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFEFF6FF),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFBFDBFE)),
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(Icons.camera_alt_rounded, size: 30, color: Color(0xFF002F6C)),
-                            SizedBox(height: 8),
-                            Text('Tomar Foto', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF002F6C))),
-                            SizedBox(height: 2),
-                            Text('Usar cámara', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(16),
-                      onTap: () {
-                        Navigator.of(sheetCtx).pop();
-                        _pickPhoto(ImageSource.gallery);
-                      },
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF0F9FF),
-                          borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFBAE6FD)),
-                        ),
-                        child: const Column(
-                          children: [
-                            Icon(Icons.photo_library_rounded, size: 30, color: Color(0xFF0284C7)),
-                            SizedBox(height: 8),
-                            Text('Buscar Foto', style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: Color(0xFF0284C7))),
-                            SizedBox(height: 2),
-                            Text('Abrir galería', style: TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildPhotoThumbnail() {
-    if (_photoPath == null) return const SizedBox.shrink();
-
-    Widget img;
-    if (_photoPath!.startsWith('http://') || _photoPath!.startsWith('https://') || _photoPath!.startsWith('blob:')) {
-      img = Image.network(
-        _photoPath!,
-        fit: BoxFit.cover,
-        errorBuilder: (_, __, ___) => const Icon(Icons.broken_image_rounded, color: Colors.grey),
-      );
-    } else if (_photoPath!.startsWith('assets/')) {
-      img = Image.asset(_photoPath!, fit: BoxFit.cover);
-    } else if (!kIsWeb) {
-      img = Image.file(File(_photoPath!), fit: BoxFit.cover);
-    } else {
-      img = const Icon(Icons.photo_rounded, color: Colors.grey);
-    }
-
-    return Container(
-      margin: const EdgeInsets.only(top: 8),
-      padding: const EdgeInsets.all(8),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: Colors.grey.shade300),
-      ),
-      child: Row(
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(8),
-            child: SizedBox(width: 64, height: 64, child: img),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                const Text('Fotografía adjunta', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF002F6C))),
-                Text(
-                  _photoPath!.length > 30 ? '...${_photoPath!.substring(_photoPath!.length - 28)}' : _photoPath!,
-                  style: TextStyle(fontSize: 10, color: Colors.grey.shade600),
-                ),
-              ],
-            ),
-          ),
-          if (!widget.isReadOnly) ...[
-            IconButton(
-              icon: const Icon(Icons.refresh_rounded, color: Color(0xFF0284C7)),
-              tooltip: 'Reemplazar fotografía',
-              onPressed: () => _showPhotoSourceSheet(context),
-            ),
-            IconButton(
-              icon: const Icon(Icons.delete_outline_rounded, color: Colors.red),
-              tooltip: 'Eliminar fotografía',
-              onPressed: () => setState(() => _photoPath = null),
-            ),
-          ],
-        ],
-      ),
-    );
   }
 
   @override
@@ -274,8 +68,7 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
     }
 
     final bool isPlanFulfilled = relatedPlan != null && (relatedPlan.estado == 'Cumplido' || relatedPlan.porcentajeAvance >= 1.0);
-    final bool isPhotoFulfilled = !inst.reqFoto || (_photoPath != null && _photoPath!.isNotEmpty);
-    final bool canComplete = (!inst.planAccionObligatorio || isPlanFulfilled) && isPhotoFulfilled;
+    final bool canComplete = !inst.planAccionObligatorio || isPlanFulfilled;
 
     return Container(
       constraints: BoxConstraints(maxHeight: MediaQuery.of(context).size.height * 0.90),
@@ -334,19 +127,6 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                     spacing: 8,
                     runSpacing: 6,
                     children: [
-                      if (inst.reqFoto)
-                        Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                          decoration: BoxDecoration(color: const Color(0xFFFEF3C7), borderRadius: BorderRadius.circular(8), border: Border.all(color: const Color(0xFFFDE68A))),
-                          child: const Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(Icons.camera_alt_rounded, size: 13, color: Color(0xFFB45309)),
-                              SizedBox(width: 4),
-                              Text('Foto Obligatoria', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFFB45309))),
-                            ],
-                          ),
-                        ),
                       if (inst.planAccionObligatorio)
                         Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -430,86 +210,14 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 2. EVIDENCIA FOTOGRÁFICA
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Row(
-                        children: [
-                          const Text('2. Evidencia Fotográfica:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
-                          if (inst.reqFoto) ...[
-                            const SizedBox(width: 6),
-                            const Text('* Requerida', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11)),
-                          ],
-                        ],
-                      ),
-                      if (!widget.isReadOnly)
-                        TextButton.icon(
-                          onPressed: () => _showPhotoSourceSheet(context),
-                          icon: const Icon(Icons.add_a_photo_rounded, size: 16, color: Color(0xFF007AFF)),
-                          label: const Text('Adjuntar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF007AFF))),
-                        ),
-                    ],
-                  ),
-                  if (_photoPath == null)
-                    Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(14),
-                        onTap: widget.isReadOnly ? null : () => _showPhotoSourceSheet(context),
-                        child: Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: inst.reqFoto ? const Color(0xFFFFFBEB) : Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(
-                              color: inst.reqFoto ? const Color(0xFFF59E0B) : const Color(0xFFCBD5E1),
-                              width: 1.3,
-                            ),
-                          ),
-                          child: Column(
-                            children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  color: inst.reqFoto ? const Color(0xFFFEF3C7) : const Color(0xFFEFF6FF),
-                                  shape: BoxShape.circle,
-                                ),
-                                child: Icon(
-                                  Icons.add_a_photo_rounded,
-                                  size: 24,
-                                  color: inst.reqFoto ? const Color(0xFFB45309) : const Color(0xFF007AFF),
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                inst.reqFoto ? 'Toca aquí para tomar foto o buscar en galería *' : 'Toca aquí para tomar foto o buscar en galería',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: inst.reqFoto ? const Color(0xFFB45309) : const Color(0xFF334155),
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    _buildPhotoThumbnail(),
-
-                  const SizedBox(height: 16),
-
-                  // 3. PLANES DE ACCIÓN ASOCIADOS
+                  // 2. PLANES DE ACCIÓN ASOCIADOS
                   if (inst.requierePlanAccion || inst.planAccionObligatorio) ...[
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Row(
                           children: [
-                            const Text('3. Plan de Acción:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
+                            const Text('2. Plan de Acción:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
                             if (inst.planAccionObligatorio) ...[
                               const SizedBox(width: 6),
                               const Text('* Obligatorio', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11)),
@@ -683,12 +391,10 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                         children: [
                           const Icon(Icons.info_outline_rounded, color: Color(0xFFB45309), size: 18),
                           const SizedBox(width: 8),
-                          Expanded(
+                          const Expanded(
                             child: Text(
-                              !isPhotoFulfilled
-                                  ? '⚠️ Debes adjuntar la fotografía obligatoria antes de finalizar.'
-                                  : '⚠️ Debes registrar y cumplir el plan de acción obligatorio.',
-                              style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
+                              '⚠️ Debes registrar y cumplir el plan de acción obligatorio.',
+                              style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Color(0xFF92400E)),
                             ),
                           ),
                         ],
@@ -773,7 +479,7 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                                   final error = await provider.completeActivityInstance(
                                     instanceId: inst.id!,
                                     observaciones: _commentCtrl.text.trim(),
-                                    fotoPath: _photoPath,
+                                    fotoPath: null,
                                   );
                                   setState(() => _isSubmitting = false);
 
