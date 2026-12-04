@@ -2790,12 +2790,19 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   Widget _buildSupervisorIndicadores(BuildContext context, StandardWorkProvider provider) {
     final plantId = provider.currentUser?.plantId ?? '';
     final plantTasks = provider.instances.where((i) => i.plantId == plantId).toList();
+    final usersById = {for (final u in provider.allUsers) u.id: u};
+    final plantGemba = provider.gembaLogs.where((g) {
+      final gp = g['plantId']?.toString() ?? '';
+      return plantId.isEmpty || gp.isEmpty || gp == plantId;
+    }).toList();
     return RoleIndicadoresView(
       mainKpiLabel: 'Cumplimiento Planta',
       instances: plantTasks,
       plans: provider.proPlans,
+      gembaLogs: plantGemba,
+      usersById: usersById,
+      showTeamRanking: true,
       onExportExcel: () async {
-        final usersById = {for (final u in provider.allUsers) u.id: u};
         await ExcelService.instance.exportFilteredReport(
           filterSummary: 'Supervisor · Planta $plantId',
           plants: provider.allPlants.where((p) => p.id == plantId).toList(),
@@ -2805,7 +2812,6 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
         );
       },
       onExportPdf: () async {
-        final usersById = {for (final u in provider.allUsers) u.id: u};
         await UltraReportService.instance.generateFilteredExecutivePdf(
           issuerName: provider.currentUser?.nombre ?? 'Supervisor',
           filterSummary: 'Supervisor · Planta $plantId',

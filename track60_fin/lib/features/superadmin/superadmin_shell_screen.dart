@@ -1459,6 +1459,8 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
           // CUMPLIMIENTO POR ÁREA + NUEVAS GRÁFICAS OPERATIVAS (100% REALES Y TOCABLES)
           _buildAreaComplianceCard(context, provider),
           const SizedBox(height: 16),
+          _buildCorporateGemba5SCard(provider),
+          const SizedBox(height: 16),
           _buildDailyGroupedBarCard(context, provider, instances),
           const SizedBox(height: 16),
           _buildOwnerWorkloadCard(context, provider, instances, users),
@@ -2083,6 +2085,95 @@ class _SuperAdminControlTowerTabState extends State<_SuperAdminControlTowerTab> 
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildCorporateGemba5SCard(StandardWorkProvider provider) {
+    final logs = provider.gembaLogs;
+    final plantsById = {for (final p in provider.allPlants) p.id: p.nombre};
+
+    return Container(
+      padding: const EdgeInsets.all(18),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E5EA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Auditorías 5S & Gemba por Planta', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F))),
+                    Text('Rondas diarias registradas en todas las sedes', style: TextStyle(fontSize: 11.5, color: Color(0xFF8E8E93))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF002F6C).withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text('${logs.length} rondas', style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: Color(0xFF002F6C))),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (logs.isEmpty)
+            const Text(
+              'Aún no hay rondas 5S registradas por los supervisores.',
+              style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+            )
+          else
+            ...logs.take(6).map((g) {
+              final sc = (g['score'] as num?)?.toInt() ?? 100;
+              final c = sc >= 85 ? const Color(0xFF16A34A) : (sc >= 65 ? const Color(0xFFD97706) : const Color(0xFFDC2626));
+              final pId = g['plantId']?.toString() ?? '';
+              final plantName = plantsById[pId] ?? pId;
+              final area = g['area']?.toString() ?? 'Piso de Producción';
+              final sup = g['supervisor']?.toString() ?? 'Supervisor';
+              final fecha = g['fecha']?.toString() ?? '';
+              final hall = g['hallazgos']?.toString() ?? '';
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF8FAFC),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFE2E8F0)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text('$plantName · $area', style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: c.withValues(alpha: 0.12), borderRadius: BorderRadius.circular(8)),
+                          child: Text('$sc%', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w900, color: c)),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text('$sup · $fecha', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                    if (hall.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text('💬 $hall', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
       ),
     );
   }

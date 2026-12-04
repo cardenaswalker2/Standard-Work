@@ -1,11 +1,9 @@
 import 'dart:convert';
-import 'dart:io';
 import 'dart:typed_data';
 import 'package:archive/archive.dart';
-import 'package:path_provider/path_provider.dart';
-import 'package:share_plus/share_plus.dart';
 import '../database/database_helper.dart';
 import '../models/app_models.dart';
+import 'excel_download_web.dart' if (dart.library.io) 'excel_download_io.dart';
 
 class ExcelService {
   static final ExcelService instance = ExcelService._init();
@@ -51,21 +49,17 @@ class ExcelService {
     return buffer.toString();
   }
 
-  /// Exporta el archivo consolidado a disco y abre el diálogo nativo para compartir/enviar
+  /// Exporta el archivo consolidado y lo descarga/comparte en Web o Móvil
   Future<String> exportAndShare() async {
     final csvContent = await generateConsolidatedCsv();
-    final tempDir = await getTemporaryDirectory();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final file = File('${tempDir.path}/track60_export_$timestamp.csv');
-    await file.writeAsString(csvContent);
-
-    await Share.shareXFiles(
-      [XFile(file.path)],
+    return saveAndShareBytesPlatform(
+      bytes: Uint8List.fromList(utf8.encode(csvContent)),
+      fileName: 'track60_export_$timestamp.csv',
+      mimeType: 'text/csv;charset=utf-8;',
       subject: 'TRACK60 V2 - Exportación de Datos Operativos',
       text: 'Reporte consolidado de datos operativos, plantas y actividades TRACK60.',
     );
-
-    return file.path;
   }
 
   /// Exporta un libro Excel nativo (.xlsx) con múltiples hojas, columnas ajustadas y diseño corporativo Darnel
@@ -189,14 +183,10 @@ class ExcelService {
 
     final bytes = _buildXlsxBytes(sheets);
     final ts = DateTime.now().millisecondsSinceEpoch;
-    await Share.shareXFiles(
-      [
-        XFile.fromData(
-          bytes,
-          name: 'TRACK60_Reporte_$ts.xlsx',
-          mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-        ),
-      ],
+    await saveAndShareBytesPlatform(
+      bytes: bytes,
+      fileName: 'TRACK60_Reporte_$ts.xlsx',
+      mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       subject: 'TRACK60 · Reporte Ejecutivo Excel',
       text: 'Reporte operativo generado desde TRACK60.',
     );

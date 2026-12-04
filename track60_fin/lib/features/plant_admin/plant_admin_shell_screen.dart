@@ -523,12 +523,18 @@ class _PlantAdminDashboardTabState extends State<_PlantAdminDashboardTab> {
     }
 
     final realGlobalPct = totalTasks > 0 ? (reportedTasks / totalTasks) * 100.0 : 0.0;
+    final curPlantId = provider.currentUser?.plantId ?? 'ALL';
+    final plantGemba = provider.gembaLogs.where((g) {
+      final gp = g['plantId']?.toString() ?? '';
+      return curPlantId == 'ALL' || gp.isEmpty || gp == curPlantId;
+    }).toList();
+    final gembaAvg = plantGemba.isNotEmpty
+        ? plantGemba.map((g) => (g['score'] as num?)?.toDouble() ?? 100.0).reduce((a, b) => a + b) / plantGemba.length
+        : null;
     final radarScores = {
       'Calidad': realAxisPct((i) => i.category.toLowerCase().contains('calidad') || i.area.toLowerCase().contains('calidad'), realGlobalPct),
       'Seguridad': realAxisPct((i) => i.category.toLowerCase().contains('ehs') || i.category.toLowerCase().contains('seguridad') || i.area.toLowerCase().contains('seguridad'), realGlobalPct),
-      '5S Piso': provider.gembaLogs.isNotEmpty
-          ? (provider.gembaLogs.first['score'] as num).toDouble()
-          : realAxisPct((i) => i.nombre.toLowerCase().contains('5s') || i.category.toLowerCase().contains('5s'), realGlobalPct),
+      '5S Piso': gembaAvg ?? realAxisPct((i) => i.nombre.toLowerCase().contains('5s') || i.category.toLowerCase().contains('5s'), realGlobalPct),
       'OEE': realAxisPct((i) => i.fija, realGlobalPct),
       'Disciplina': realGlobalPct,
     };
@@ -3979,7 +3985,7 @@ class _PlantAdminReportsTabState extends State<_PlantAdminReportsTab> {
         }
         if (context.mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(backgroundColor: const Color(0xFF16A34A), content: Text(isPdf ? 'PDF generado' : 'Excel (.csv) generado')),
+            SnackBar(backgroundColor: const Color(0xFF16A34A), content: Text(isPdf ? 'PDF generado' : 'Excel (.xlsx) generado')),
           );
         }
       } catch (e) {

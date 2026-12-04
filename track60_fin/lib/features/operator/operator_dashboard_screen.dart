@@ -13,6 +13,7 @@ import '../../core/widgets/role_indicadores_view.dart';
 import '../../data/models/app_models.dart';
 import '../../data/services/excel_service.dart';
 import '../../data/services/standard_work_provider.dart';
+import '../../data/services/ultra_report_service.dart';
 import '../login/login_screen.dart';
 
 const Color _kOpBg = Color(0xFFF5F7FB);
@@ -1174,19 +1175,34 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
   // --- TAB 3: INDICADORES ---
   Widget _buildIndicadoresTab(BuildContext context, StandardWorkProvider provider) {
-    final userId = provider.currentUser?.id;
+    final userId = provider.currentUser?.id ?? '';
+    final userName = provider.currentUser?.nombre ?? '';
     final myAll = provider.instances.where((i) => i.userId == userId).toList();
+    final myPlans = provider.proPlans.where((p) {
+      return p.creadoPor == userId || p.creadoPor == userName || p.responsable == userName;
+    }).toList();
     return RoleIndicadoresView(
       mainKpiLabel: 'Mi Cumplimiento',
       instances: myAll,
-      plans: provider.proPlans,
+      plans: myPlans,
       onExportExcel: () async {
         final usersById = {for (final u in provider.allUsers) u.id: u};
         await ExcelService.instance.exportFilteredReport(
-          filterSummary: 'Operador · ${provider.currentUser?.nombre ?? ""}',
+          filterSummary: 'Operador · $userName',
           plants: provider.currentPlant != null ? [provider.currentPlant!] : [],
           instances: myAll,
-          plans: provider.proPlans,
+          plans: myPlans,
+          usersById: usersById,
+        );
+      },
+      onExportPdf: () async {
+        final usersById = {for (final u in provider.allUsers) u.id: u};
+        await UltraReportService.instance.generateFilteredExecutivePdf(
+          issuerName: userName.isNotEmpty ? userName : 'Operador',
+          filterSummary: 'Operador · $userName',
+          plants: provider.currentPlant != null ? [provider.currentPlant!] : [],
+          instances: myAll,
+          plans: myPlans,
           usersById: usersById,
         );
       },
