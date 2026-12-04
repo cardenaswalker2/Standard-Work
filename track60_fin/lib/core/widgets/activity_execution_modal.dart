@@ -10,12 +10,14 @@ import 'activity_subtasks_modal.dart';
 
 class ActivityExecutionModal extends StatefulWidget {
   final ActivityInstance instance;
+  final bool isReadOnly;
 
-  const ActivityExecutionModal({super.key, required this.instance});
+  const ActivityExecutionModal({super.key, required this.instance, this.isReadOnly = false});
 
   static Future<bool?> show({
     required BuildContext context,
     required ActivityInstance instance,
+    bool isReadOnly = false,
   }) {
     return showModalBottomSheet<bool>(
       context: context,
@@ -23,7 +25,7 @@ class ActivityExecutionModal extends StatefulWidget {
       backgroundColor: Colors.transparent,
       builder: (_) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-        child: ActivityExecutionModal(instance: instance),
+        child: ActivityExecutionModal(instance: instance, isReadOnly: isReadOnly),
       ),
     );
   }
@@ -353,11 +355,36 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                     const SizedBox(height: 16),
                   ],
 
+                  if (widget.isReadOnly) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.all(11),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFFBEB),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: const Color(0xFFFCD34D)),
+                      ),
+                      child: const Row(
+                        children: [
+                          Icon(Icons.lock_clock_rounded, color: Color(0xFFB45309), size: 18),
+                          SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              'Día anterior finalizado · Solo inspección. No se permiten ediciones en días pasados.',
+                              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+
                   // 1. COMENTARIO U OBSERVACIÓN PRE-CIERRE
                   const Text('1. Comentario u Observación Operativa:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
                   const SizedBox(height: 6),
                   TextField(
                     controller: _commentCtrl,
+                    readOnly: widget.isReadOnly,
                     maxLines: 2,
                     decoration: InputDecoration(
                       hintText: 'Escribe novedades, condiciones del puesto o hallazgos...',
@@ -404,11 +431,12 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                           ],
                         ],
                       ),
-                      TextButton.icon(
-                        onPressed: () => _showPhotoSourceSheet(context),
-                        icon: const Icon(Icons.add_a_photo_rounded, size: 16, color: Color(0xFF007AFF)),
-                        label: const Text('Adjuntar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF007AFF))),
-                      ),
+                      if (!widget.isReadOnly)
+                        TextButton.icon(
+                          onPressed: () => _showPhotoSourceSheet(context),
+                          icon: const Icon(Icons.add_a_photo_rounded, size: 16, color: Color(0xFF007AFF)),
+                          label: const Text('Adjuntar', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF007AFF))),
+                        ),
                     ],
                   ),
                   if (_photoPath == null)
@@ -416,7 +444,7 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                       color: Colors.transparent,
                       child: InkWell(
                         borderRadius: BorderRadius.circular(14),
-                        onTap: () => _showPhotoSourceSheet(context),
+                        onTap: widget.isReadOnly ? null : () => _showPhotoSourceSheet(context),
                         child: Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 18, horizontal: 16),
@@ -681,9 +709,10 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                Expanded(
-                  flex: 2,
-                  child: inst.done
+                if (!widget.isReadOnly)
+                  Expanded(
+                    flex: 2,
+                    child: inst.done
                       ? OutlinedButton.icon(
                           style: OutlinedButton.styleFrom(
                             foregroundColor: const Color(0xFFDC2626),
@@ -757,7 +786,7 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                             style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13),
                           ),
                         ),
-                ),
+                  ),
               ],
             ),
           ),

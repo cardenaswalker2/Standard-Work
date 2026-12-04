@@ -1347,10 +1347,11 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       );
       return;
     }
+    final isPastDay = inst.day < DateTime.now().weekday;
     if (inst.tipoActividad == 'registro') {
-      await MeetingRecordDialog.show(context: context, instance: inst);
+      await MeetingRecordDialog.show(context: context, instance: inst, isReadOnly: isPastDay);
     } else {
-      await ActivityExecutionModal.show(context: context, instance: inst);
+      await ActivityExecutionModal.show(context: context, instance: inst, isReadOnly: isPastDay);
     }
     await _refreshAll();
   }
@@ -2037,6 +2038,67 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
               ),
             ),
             const SizedBox(height: 14),
+          ],
+
+          if (baseFiltered.any((i) => i.state == 'Reprogramada' || (i.orig != null && i.orig != i.day))) ...[
+            () {
+              final reprogs = baseFiltered
+                  .where((i) => i.state == 'Reprogramada' || (i.orig != null && i.orig != i.day))
+                  .toList();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 14),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: _kSupAmber.withValues(alpha: 0.45)),
+                ),
+                child: Theme(
+                  data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+                  child: ExpansionTile(
+                    tilePadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 2),
+                    childrenPadding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
+                    leading: const Icon(Icons.edit_calendar_rounded, size: 18, color: _kSupAmber),
+                    title: Text(
+                      'Actividades Reprogramadas (${reprogs.length})',
+                      style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: _kSupText),
+                    ),
+                    subtitle: const Text(
+                      'Registro de cambios de día y motivo',
+                      style: TextStyle(fontSize: 11, color: _kSupMuted),
+                    ),
+                    children: reprogs.map((inst) {
+                      final ownerName = usersById[inst.userId]?.nombre ?? (inst.userId == 'UNASSIGNED' ? 'Sin asignar' : inst.userId);
+                      final fromDay = _kSupDayNames[inst.orig ?? inst.day] ?? 'Día ${inst.orig ?? inst.day}';
+                      final toDay = _kSupDayNames[inst.day] ?? 'Día ${inst.day}';
+                      final motivo = (inst.motivoNoRealizada ?? '').trim();
+                      return Container(
+                        width: double.infinity,
+                        margin: const EdgeInsets.only(bottom: 6),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFDE68A)),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Expanded(child: Text('$ownerName · ${inst.nombre}', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700))),
+                                Text('$fromDay → $toDay', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFB45309))),
+                              ],
+                            ),
+                            if (motivo.isNotEmpty)
+                              Text('💬 $motivo', style: const TextStyle(fontSize: 11, color: _kSupMuted)),
+                          ],
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                ),
+              );
+            }(),
           ],
 
           SingleChildScrollView(

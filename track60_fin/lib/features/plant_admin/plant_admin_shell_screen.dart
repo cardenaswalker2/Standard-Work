@@ -689,6 +689,8 @@ class _PlantAdminDashboardTabState extends State<_PlantAdminDashboardTab> {
             ),
             const SizedBox(height: 16),
             _buildGemba5SAuditsCard(provider, provider.currentUser?.plantId ?? 'ALL'),
+            const SizedBox(height: 16),
+            _buildReprogrammedActivitiesCard(instances, usersById),
           ] else if (_subTab == 1) ...[
             WeeklyTrendLineCard(
               values: weeklyTrend,
@@ -861,6 +863,101 @@ class _PlantAdminDashboardTabState extends State<_PlantAdminDashboardTab> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  Widget _buildReprogrammedActivitiesCard(List<ActivityInstance> instances, Map<String, UserProfile> usersById) {
+    const dayLbls = {1: 'Lun', 2: 'Mar', 3: 'Mié', 4: 'Jue', 5: 'Vie', 6: 'Sáb'};
+    final reprogs = instances
+        .where((i) => i.state == 'Reprogramada' || (i.orig != null && i.orig != i.day))
+        .toList();
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: const Color(0xFFE5E5EA)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Registro de Reprogramaciones', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: Color(0xFF1D1D1F))),
+                    Text('Actividades móviles cambiadas de día en la semana', style: TextStyle(fontSize: 11.5, color: Color(0xFF8E8E93))),
+                  ],
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  '${reprogs.length} movida(s)',
+                  style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFD97706)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (reprogs.isEmpty)
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(14),
+              decoration: BoxDecoration(color: const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(12)),
+              child: const Text(
+                'No hay actividades reprogramadas esta semana.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+            )
+          else
+            ...reprogs.take(6).map((inst) {
+              final ownerName = usersById[inst.userId]?.nombre ?? (inst.userId == 'UNASSIGNED' ? 'Sin asignar' : inst.userId);
+              final fromDay = dayLbls[inst.orig ?? inst.day] ?? 'Día ${inst.orig ?? inst.day}';
+              final toDay = dayLbls[inst.day] ?? 'Día ${inst.day}';
+              final motivo = (inst.motivoNoRealizada ?? '').trim();
+              return Container(
+                margin: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFFBEB),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: const Color(0xFFFDE68A)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(inst.nombre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A))),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(8)),
+                          child: Text('$fromDay → $toDay', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFFD97706))),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 3),
+                    Text('👤 $ownerName · ${inst.timeStart}-${inst.timeEnd}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B), fontWeight: FontWeight.w600)),
+                    if (motivo.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text('💬 Motivo: $motivo', style: const TextStyle(fontSize: 11.5, color: Color(0xFF334155))),
+                    ],
+                  ],
+                ),
+              );
+            }),
+        ],
       ),
     );
   }

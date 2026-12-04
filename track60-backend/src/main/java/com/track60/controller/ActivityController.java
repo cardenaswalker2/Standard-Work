@@ -5,11 +5,15 @@ import com.track60.exception.ApiException;
 import com.track60.model.ActivityDocument;
 import com.track60.model.ActivityInstanceDocument;
 import com.track60.model.CapacityRequestDocument;
+import com.track60.model.NotificationDocument;
 import com.track60.model.SubtaskDocument;
+import com.track60.model.UserDocument;
 import com.track60.repository.ActivityInstanceRepository;
 import com.track60.repository.ActivityRepository;
 import com.track60.repository.CapacityRequestRepository;
+import com.track60.repository.NotificationRepository;
 import com.track60.repository.SubtaskRepository;
+import com.track60.repository.UserRepository;
 import com.track60.security.ScopeValidator;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import lombok.RequiredArgsConstructor;
@@ -29,6 +33,8 @@ public class ActivityController {
     private final ActivityInstanceRepository instanceRepository;
     private final CapacityRequestRepository capacityRequestRepository;
     private final SubtaskRepository subtaskRepository;
+    private final NotificationRepository notificationRepository;
+    private final UserRepository userRepository;
     private final ScopeValidator scope;
 
     @Value("${track60.capacity.plant-admin-base-limit:2}")
@@ -171,6 +177,7 @@ public class ActivityController {
         ActivityInstanceDocument existing = instanceRepository.findById(id)
                 .orElseThrow(() -> ApiException.notFound("Instancia no encontrada"));
         scope.requirePlantAccess(existing.getPlantId());
+        int oldDay = existing.getDay();
         existing.setDay(req.getDay());
         existing.setOrig(req.getOrig());
         existing.setUserId(req.getUserId());
@@ -182,7 +189,34 @@ public class ActivityController {
         existing.setSubtasksTotal(req.getSubtasksTotal());
         existing.setSubtasksReported(req.getSubtasksReported());
         existing.setSubtasksApproved(req.getSubtasksApproved());
-        return ApiResponse.ok(instanceRepository.save(existing), "Instancia actualizada");
+        ActivityInstanceDocument saved = instanceRepository.save(existing);
+
+        if (oldDay != req.getDay() || "Reprogramada".equalsIgnoreCase(req.getState())) {
+            var current = scope.currentUser();
+            String[] dayNames = {"", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"};
+            String fromLbl = (oldDay >= 1 && oldDay <= 6) ? dayNames[oldDay] : ("Día " + oldDay);
+            String toLbl = (req.getDay() >= 1 && req.getDay() <= 6) ? dayNames[req.getDay()] : ("Día " + req.getDay());
+            String motivo = req.getMotivoNoRealizada() != null && !req.getMotivoNoRealizada().isBlank()
+                    ? req.getMotivoNoRealizada().trim()
+                    : "Sin motivo";
+            List<UserDocument> plantUsers = userRepository.findByPlantId(existing.getPlantId());
+            for (UserDocument u : plantUsers) {
+                String r = u.getRol() != null ? u.getRol().toLowerCase() : "";
+                boolean isLeader = r.equals("admin") || r.equals("plant_admin") || r.equals("supervisor");
+                if (isLeader && !u.getId().equals(current.getUserId())) {
+                    notificationRepository.save(NotificationDocument.builder()
+                            .targetUserId(u.getId())
+                            .plantId(existing.getPlantId())
+                            .titulo("Actividad Reprogramada")
+                            .mensaje(current.getNombre() + " movió \"" + existing.getNombre() + "\" de " + fromLbl + " a " + toLbl + ". Motivo: " + motivo)
+                            .tipo("alerta")
+                            .autor(current.getNombre())
+                            .leida(false)
+                            .build());
+                }
+            }
+        }
+        return ApiResponse.ok(saved, "Instancia actualizada");
     }
 
     @DeleteMapping("/instances/{id}")

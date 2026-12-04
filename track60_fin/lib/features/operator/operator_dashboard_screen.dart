@@ -145,12 +145,13 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       );
       return;
     }
+    final isPastDay = item.day < DateTime.now().weekday;
     if (item.tipoActividad == 'registro') {
-      await MeetingRecordDialog.show(context: context, instance: item);
+      await MeetingRecordDialog.show(context: context, instance: item, isReadOnly: isPastDay);
       return;
     }
 
-    await ActivityExecutionModal.show(context: context, instance: item);
+    await ActivityExecutionModal.show(context: context, instance: item, isReadOnly: isPastDay);
   }
 
   @override
