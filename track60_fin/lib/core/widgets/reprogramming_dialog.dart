@@ -389,3 +389,87 @@ Future<bool> showScheduleAdjustDialog(BuildContext context, ActivityInstance ins
   return saved == true;
 }
 
+/// Selector compacto de semana (Semana actual, Semana anterior, Historial W1) para líderes y administradores.
+class WeekSelectorPill extends StatelessWidget {
+  const WeekSelectorPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<StandardWorkProvider>(context);
+    final options = provider.availableWeekOptions;
+    final isCurrent = provider.isViewingCurrentWeek;
+    final currentLabel = options.firstWhere(
+      (o) => o['key'] == provider.currentWeekKey,
+      orElse: () => {'key': provider.currentWeekKey, 'label': provider.currentWeekKey},
+    )['label']!;
+
+    return PopupMenuButton<String>(
+      tooltip: 'Cambiar semana consultada',
+      onSelected: (key) => provider.setWeekKey(key),
+      itemBuilder: (_) => options
+          .map(
+            (o) => PopupMenuItem<String>(
+              value: o['key']!,
+              child: Row(
+                children: [
+                  Icon(
+                    o['key'] == provider.currentWeekKey
+                        ? Icons.radio_button_checked_rounded
+                        : Icons.history_rounded,
+                    size: 16,
+                    color: o['key'] == provider.currentWeekKey
+                        ? const Color(0xFF002F6C)
+                        : const Color(0xFF64748B),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    o['label']!,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: o['key'] == provider.currentWeekKey ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: isCurrent ? const Color(0xFFEFF6FF) : const Color(0xFFFFFBEB),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+            color: isCurrent ? const Color(0xFFBFDBFE) : const Color(0xFFFCD34D),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              isCurrent ? Icons.date_range_rounded : Icons.history_rounded,
+              size: 15,
+              color: isCurrent ? const Color(0xFF002F6C) : const Color(0xFFB45309),
+            ),
+            const SizedBox(width: 5),
+            Text(
+              isCurrent ? provider.currentWeekKey : currentLabel,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w800,
+                color: isCurrent ? const Color(0xFF002F6C) : const Color(0xFF92400E),
+              ),
+            ),
+            const SizedBox(width: 2),
+            Icon(
+              Icons.arrow_drop_down_rounded,
+              size: 16,
+              color: isCurrent ? const Color(0xFF002F6C) : const Color(0xFFB45309),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+

@@ -50,7 +50,32 @@ class StandardWorkProvider with ChangeNotifier {
   void setCurrentUserForTesting(UserProfile? user) => _currentUser = user;
   PlantModel? _currentPlant;
   int _selectedDay = 1; // 1 = Lunes, 5 = Viernes
-  String _currentWeekKey = 'W1';
+  late String _currentWeekKey = computeIsoWeekKey(DateTime.now());
+  bool _isRollingOverWeek = false;
+
+  /// Calcula la semana ISO laboral (Lun-Sáb). Desde el domingo (weekday 7) ya prepara la semana entrante.
+  static String computeIsoWeekKey(DateTime date) {
+    final target = date.weekday == DateTime.sunday ? date.add(const Duration(days: 1)) : date;
+    final thursday = target.add(Duration(days: 4 - target.weekday));
+    final firstJan = DateTime(thursday.year, 1, 1);
+    final daysDiff = thursday.difference(firstJan).inDays;
+    final weekNum = (daysDiff ~/ 7) + 1;
+    return '${thursday.year}-W${weekNum.toString().padLeft(2, '0')}';
+  }
+
+  String get activeWeekKey => computeIsoWeekKey(DateTime.now());
+  String get previousWeekKey => computeIsoWeekKey(DateTime.now().subtract(const Duration(days: 7)));
+  bool get isViewingCurrentWeek => _currentWeekKey == activeWeekKey;
+
+  List<Map<String, String>> get availableWeekOptions {
+    final curr = activeWeekKey;
+    final prev = previousWeekKey;
+    return [
+      {'key': curr, 'label': 'Semana actual ($curr)'},
+      if (prev != curr) {'key': prev, 'label': 'Semana anterior ($prev)'},
+      if (curr != 'W1' && prev != 'W1') {'key': 'W1', 'label': 'Historial inicial (W1)'},
+    ];
+  }
 
   // Colecciones de datos
   List<UserProfile> _allUsers = [];
@@ -489,6 +514,211 @@ class StandardWorkProvider with ChangeNotifier {
     if (_currentWeekKey != weekKey) {
       _currentWeekKey = weekKey;
       refreshData();
+    }
+  }
+
+  Future<void> _ensureCurrentWeekInstances({
+    required bool hasToken,
+    required String targetPlantForInst,
+  }) async {
+    if (!isViewingCurrentWeek || _isRollingOverWeek || _currentUser == null || _activities.isEmpty) {
+      return;
+    }
+    _isRollingOverWeek = true;
+    try {
+      final existingActIds = _instances.map((i) => i.activityId).toSet();
+      final missingActs = _activities.where((a) {
+        if (a.id == null) return false;
+        if (existingActIds.contains(a.id)) return false;
+        if (_currentUser!.isOperator) {
+          final samePlant = a.plantId == 'ALL' || a.plantId == _currentUser!.plantId;
+          if (!samePlant) return false;
+          return a.userId == _currentUser!.id || a.userId == 'ALL' || a.userId == 'UNASSIGNED';
+        }
+        if (_currentUser!.isSuperAdmin) return true;
+        return a.plantId == 'ALL' || a.plantId == _currentUser!.plantId;
+      }).toList();
+
+      if (missingActs.isEmpty) return;
+
+      // Buscar asignaciones previas (semana anterior o W1) para heredar el responsable real de cada actividad
+      final Map<int, Set<String>> prevAssignByAct = {};
+      final Map<int, int> prevSubCountByAct = {};
+
+      if (hasToken && _cloudInstancesSyncOk) {
+        dynamic prevCloud = await _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$previousWeekKey');
+        if (prevCloud is! List || prevCloud.isEmpty) {
+          prevCloud = await _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=W1');
+        }
+        if (prevCloud is List) {
+          for (final raw in prevCloud.whereType<Map>()) {
+            final m = Map<String, dynamic>.from(raw);
+            final rActId = m['activityId']?.toString() ?? '';
+            final localActId = _remoteActivityIds.entries
+                .where((e) => e.value == rActId)
+                .map((e) => e.key)
+                .firstOrNull;
+            if (localActId == null) continue;
+            final uid = m['userId']?.toString() ?? '';
+            if (uid.isNotEmpty && uid != 'ALL' && uid != 'UNASSIGNED') {
+              prevAssignByAct.putIfAbsent(localActId, () => <String>{}).add(uid);
+            }
+            final st = (m['subtasksTotal'] as num?)?.toInt() ?? 0;
+            if (st > 0) prevSubCountByAct[localActId] = st;
+          }
+        }
+      } else {
+        final localPrev = await _db.getInstancesForPlant(
+          _currentUser!.isSuperAdmin ? 'ALL' : _currentUser!.plantId,
+          'W1',
+        );
+        for (final i in localPrev) {
+          if (i.userId.isNotEmpty && i.userId != 'ALL' && i.userId != 'UNASSIGNED') {
+            prevAssignByAct.putIfAbsent(i.activityId, () => <String>{}).add(i.userId);
+          }
+          if (i.subtasksTotal > 0) prevSubCountByAct[i.activityId] = i.subtasksTotal;
+        }
+      }
+
+      final createdInstances = <ActivityInstance>[];
+      for (final act in missingActs) {
+        final actId = act.id!;
+        final dayList = act.dias
+            .split(',')
+            .map((e) => int.tryParse(e.trim()))
+            .whereType<int>()
+            .where((d) => d >= 1 && d <= 6)
+            .toList();
+        if (dayList.isEmpty) dayList.addAll([1, 2, 3, 4, 5]);
+
+        Set<String> targetUsers = {};
+        if (act.userId.isNotEmpty && act.userId != 'ALL' && act.userId != 'UNASSIGNED') {
+          targetUsers.add(act.userId);
+        } else if (prevAssignByAct[actId]?.isNotEmpty == true) {
+          targetUsers.addAll(prevAssignByAct[actId]!);
+        } else if (!_currentUser!.isOperator) {
+          targetUsers.add('UNASSIGNED');
+        }
+
+        if (_currentUser!.isOperator) {
+          if (!targetUsers.contains(_currentUser!.id)) continue;
+          targetUsers = {_currentUser!.id};
+        }
+
+        final subCount = prevSubCountByAct[actId] ?? (await getSubtasksForActivity(actId)).length;
+        final targetPlant = (act.plantId == 'ALL' && !_currentUser!.isSuperAdmin)
+            ? _currentUser!.plantId
+            : act.plantId;
+
+        for (final uid in targetUsers) {
+          for (final d in dayList) {
+            final inst = ActivityInstance(
+              activityId: actId,
+              userId: uid,
+              plantId: targetPlant,
+              weekKey: _currentWeekKey,
+              nombre: act.nombre,
+              descripcion: act.descripcion,
+              area: act.area,
+              category: act.category,
+              timeStart: act.timeStart,
+              timeEnd: act.timeEnd,
+              prioridad: act.prioridad,
+              day: d,
+              orig: d,
+              fija: act.fija,
+              done: false,
+              state: 'Pendiente',
+              subtasksTotal: subCount,
+              subtasksReported: 0,
+              subtasksApproved: 0,
+              tipoActividad: act.tipoActividad,
+              requierePlanAccion: act.requierePlanAccion,
+              planAccionObligatorio: act.planAccionObligatorio,
+              instrucciones: act.criteriosCumplimiento,
+              criteriosCumplimiento: act.criteriosCumplimiento,
+            );
+            createdInstances.add(inst);
+            await _db.insertInstance(inst);
+          }
+        }
+      }
+
+      if (createdInstances.isEmpty) return;
+
+      if (hasToken && _cloudInstancesSyncOk) {
+        final payload = <Map<String, dynamic>>[];
+        for (final inst in createdInstances) {
+          final rActId = _remoteActivityIds[inst.activityId];
+          if (rActId != null) {
+            payload.add(_instanceToCloudMap(inst, remoteActivityId: rActId));
+          }
+        }
+        if (payload.isNotEmpty) {
+          await ApiClient.instance.post('/activities/instances/batch', payload);
+          final refreshed = await _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$_currentWeekKey');
+          if (refreshed is List) {
+            _instances = refreshed.whereType<Map>().map((raw) {
+              final m = Map<String, dynamic>.from(raw);
+              final rActId = m['activityId']?.toString() ?? '';
+              final localActId = _remoteActivityIds.entries
+                      .where((e) => e.value == rActId)
+                      .map((e) => e.key)
+                      .firstOrNull ??
+                  0;
+              final localId = m['id']?.toString().hashCode ?? DateTime.now().microsecondsSinceEpoch;
+              final rId = m['id']?.toString();
+              if (rId != null) _remoteInstanceIds[localId] = rId;
+              return ActivityInstance(
+                id: localId,
+                activityId: localActId,
+                userId: m['userId']?.toString() ?? 'ALL',
+                plantId: m['plantId']?.toString() ?? 'ALL',
+                weekKey: m['weekKey']?.toString() ?? _currentWeekKey,
+                nombre: m['nombre']?.toString() ?? '',
+                descripcion: m['descripcion']?.toString() ?? '',
+                area: m['area']?.toString() ?? 'General',
+                category: m['category']?.toString() ?? 'General',
+                timeStart: m['timeStart']?.toString() ?? '08:00',
+                timeEnd: m['timeEnd']?.toString() ?? '09:00',
+                prioridad: m['prioridad']?.toString() ?? 'Media',
+                day: (m['day'] as num?)?.toInt() ?? 1,
+                orig: (m['orig'] as num?)?.toInt() ?? (m['day'] as num?)?.toInt() ?? 1,
+                fija: m['fija'] == true,
+                done: m['done'] == true,
+                state: m['state']?.toString() ?? 'Pendiente',
+                observaciones: m['observaciones']?.toString(),
+                motivoNoRealizada: m['motivoNoRealizada']?.toString(),
+                subtasksTotal: (m['subtasksTotal'] as num?)?.toInt() ?? 0,
+                subtasksReported: (m['subtasksReported'] as num?)?.toInt() ?? 0,
+                subtasksApproved: (m['subtasksApproved'] as num?)?.toInt() ?? 0,
+                tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
+                requierePlanAccion: m['requierePlanAccion'] == true,
+                planAccionObligatorio: m['planAccionObligatorio'] == true,
+                instrucciones: m['instrucciones']?.toString() ?? '',
+                criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+                reqFoto: m['reqFoto'] == true,
+                reqMedicion: m['reqMedicion'] == true,
+                reqComentario: m['reqComentario'] == true,
+              );
+            }).toList();
+            return;
+          }
+        }
+      }
+
+      // Fallback local si no hubo nube
+      if (_currentUser!.isSuperAdmin) {
+        _instances = await _db.getInstancesForPlant('ALL', _currentWeekKey);
+      } else if (_currentUser!.isOperator) {
+        _instances = await _db.getInstancesForUserAndWeek(_currentUser!.id, _currentWeekKey);
+      } else {
+        _instances = await _db.getInstancesForPlant(_currentUser!.plantId, _currentWeekKey);
+      }
+    } catch (e) {
+      debugPrint('Error en rollover semanal automático: $e');
+    } finally {
+      _isRollingOverWeek = false;
     }
   }
 
@@ -1149,6 +1379,9 @@ class StandardWorkProvider with ChangeNotifier {
         _instances = [];
       }
     }
+
+    // Reinicio semanal automático: si es la semana actual y faltan instancias, crearlas limpias heredando responsables
+    await _ensureCurrentWeekInstances(hasToken: hasToken, targetPlantForInst: targetPlantForInst);
 
     // Notificaciones filtradas por usuario / planta
     try {

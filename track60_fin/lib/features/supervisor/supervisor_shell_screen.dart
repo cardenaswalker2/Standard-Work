@@ -64,7 +64,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   // Filtros Seguimiento
   String _segStatusFilter = 'Todas'; // Todas, Pendientes, Completadas
   String? _segOperatorId;
-  int _segDayFilter = DateTime.now().weekday.clamp(1, 6);
+  int _segDayFilter = DateTime.now().weekday <= 6 ? DateTime.now().weekday : 1;
 
   // Filtros Planes
   String _planFilter = 'Todos';
@@ -1058,6 +1058,10 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                   ],
                 ),
               ),
+              if (DateTime.now().weekday == DateTime.sunday && provider.isViewingCurrentWeek) ...[
+                const SizedBox(height: 8),
+                _buildSupSundayPrepBanner(allMy),
+              ],
               if (_showMySearch) ...[
                 const SizedBox(height: 8),
                 TextField(
@@ -1299,7 +1303,15 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     }).toList();
   }
 
-  bool _isSupFutureDay(int day) => day > DateTime.now().weekday;
+  bool _isSupFutureDay(int day) {
+    final w = DateTime.now().weekday;
+    return w == DateTime.sunday || day > w;
+  }
+
+  bool _isSupPastDay(int day) {
+    final w = DateTime.now().weekday;
+    return w <= 6 && day < w;
+  }
 
   void _openSupReprogramming(BuildContext context, ActivityInstance inst) {
     final provider = Provider.of<StandardWorkProvider>(context, listen: false);
@@ -1349,7 +1361,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       );
       return;
     }
-    final isPastDay = inst.day < DateTime.now().weekday;
+    final isPastDay = _isSupPastDay(inst.day);
     if (isPastDay && !inst.done && !inst.fija) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -1451,7 +1463,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                     ),
                   ),
                 ),
-                if (inst.day >= DateTime.now().weekday) ...[
+                if (!_isSupPastDay(inst.day)) ...[
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -1616,7 +1628,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: (!inst.done && inst.day >= DateTime.now().weekday)
+                              onTap: (!inst.done && !_isSupPastDay(inst.day))
                                   ? () => showScheduleAdjustDialog(context, inst)
                                   : null,
                               borderRadius: BorderRadius.circular(6),
@@ -1894,6 +1906,17 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       child: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Text(
+                'Semana consultada:',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: _kSupMuted),
+              ),
+              const WeekSelectorPill(),
+            ],
+          ),
+          const SizedBox(height: 10),
           // Resumen KPI rápido del filtro actual (3 tarjetas en 1 fila)
           Row(
             children: [
@@ -2787,9 +2810,68 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
     );
   }
 
+  Widget _buildSupSundayPrepBanner(List<ActivityInstance> allMy) {
+    final mondayTasks = allMy.where((i) => i.day == 1).toList();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.wb_sunny_rounded, size: 18, color: Color(0xFF1D4ED8)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Hoy es domingo · No hay actividades programadas',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            mondayTasks.isEmpty
+                ? 'Prepárate para mañana lunes. No tienes actividades asignadas para el lunes.'
+                : 'Prepárate para mañana (Lunes · ${mondayTasks.length} actividad(es)):',
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+          if (mondayTasks.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            ...mondayTasks.take(4).map((t) {
+              final hr = (t.timeStart.isEmpty || t.timeStart == 'Sin hora' || t.timeStart == '--:--')
+                  ? 'Sin hora'
+                  : '${t.timeStart}-${t.timeEnd}';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• ${t.nombre} ($hr)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF1E40AF), fontWeight: FontWeight.w600),
+                ),
+              );
+            }),
+            if (mondayTasks.length > 4)
+              Text(
+                '+ ${mondayTasks.length - 4} actividad(es) más para mañana',
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatusPill(ActivityInstance item) {
     final isLocked = _isSupFutureDay(item.day) && !item.done;
-    final isPastMissedFixed = item.day < DateTime.now().weekday && !item.done && item.fija;
+    final isPastMissedFixed = _isSupPastDay(item.day) && !item.done && item.fija;
     final bg = item.done
         ? _kSupGreen.withValues(alpha: 0.12)
         : (isLocked

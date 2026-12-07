@@ -272,6 +272,8 @@ class _PlantAdminShellScreenState extends State<PlantAdminShellScreen> {
                               ],
                             ),
                           ),
+                          const WeekSelectorPill(),
+                          const SizedBox(width: 8),
                           Stack(
                             clipBehavior: Clip.none,
                             children: [

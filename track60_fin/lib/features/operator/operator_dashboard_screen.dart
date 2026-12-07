@@ -128,7 +128,15 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
     );
   }
 
-  bool _isFutureDay(int day) => day > DateTime.now().weekday;
+  bool _isFutureDay(int day) {
+    final w = DateTime.now().weekday;
+    return w == DateTime.sunday || day > w;
+  }
+
+  bool _isPastDay(int day) {
+    final w = DateTime.now().weekday;
+    return w <= 6 && day < w;
+  }
 
   Future<void> _handleCompleteActivity(BuildContext context, ActivityInstance item) async {
     if (_isFutureDay(item.day) && !item.done) {
@@ -147,7 +155,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
       );
       return;
     }
-    final isPastDay = item.day < DateTime.now().weekday;
+    final isPastDay = _isPastDay(item.day);
     if (isPastDay && !item.done && !item.fija) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
@@ -521,6 +529,10 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                   ],
                 ),
               ),
+              if (DateTime.now().weekday == DateTime.sunday && provider.isViewingCurrentWeek) ...[
+                const SizedBox(height: 8),
+                _buildSundayPrepBanner(allMy),
+              ],
               if (_showSearch) ...[
                 const SizedBox(height: 8),
                 TextField(
@@ -840,7 +852,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                     ),
                   ),
                 ),
-                if (item.day >= DateTime.now().weekday) ...[
+                if (!_isPastDay(item.day)) ...[
                   const SizedBox(height: 8),
                   SizedBox(
                     width: double.infinity,
@@ -1004,7 +1016,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
                         children: [
                           Expanded(
                             child: InkWell(
-                              onTap: (!item.done && item.day >= DateTime.now().weekday)
+                              onTap: (!item.done && !_isPastDay(item.day))
                                   ? () => showScheduleAdjustDialog(context, item)
                                   : null,
                               borderRadius: BorderRadius.circular(6),
@@ -1305,10 +1317,69 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
     );
   }
 
+  Widget _buildSundayPrepBanner(List<ActivityInstance> allMy) {
+    final mondayTasks = allMy.where((i) => i.day == 1).toList();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFBFDBFE)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.wb_sunny_rounded, size: 18, color: Color(0xFF1D4ED8)),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Hoy es domingo · No hay actividades programadas',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF1E3A8A)),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            mondayTasks.isEmpty
+                ? 'Descansa y prepárate para el inicio de semana. No tienes actividades cargadas para mañana lunes.'
+                : 'Prepárate para mañana (Lunes · ${mondayTasks.length} actividad(es)):',
+            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: Color(0xFF334155)),
+          ),
+          if (mondayTasks.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            ...mondayTasks.take(4).map((t) {
+              final hr = (t.timeStart.isEmpty || t.timeStart == 'Sin hora' || t.timeStart == '--:--')
+                  ? 'Sin hora'
+                  : '${t.timeStart}-${t.timeEnd}';
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 2),
+                child: Text(
+                  '• ${t.nombre} ($hr)',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF1E40AF), fontWeight: FontWeight.w600),
+                ),
+              );
+            }),
+            if (mondayTasks.length > 4)
+              Text(
+                '+ ${mondayTasks.length - 4} actividad(es) más para mañana',
+                style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Color(0xFF64748B)),
+              ),
+          ],
+        ],
+      ),
+    );
+  }
+
   Widget _buildStatusBadge(ActivityInstance item) {
     final st = _statusStyle(item);
     final isLocked = _isFutureDay(item.day) && !item.done;
-    final isPastMissedFixed = item.day < DateTime.now().weekday && !item.done && item.fija;
+    final isPastMissedFixed = _isPastDay(item.day) && !item.done && item.fija;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
       decoration: BoxDecoration(

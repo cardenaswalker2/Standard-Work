@@ -15,6 +15,7 @@ import '../../core/widgets/notifications_sheet.dart';
 import '../../core/widgets/announcement_widgets.dart';
 import '../../core/widgets/activity_inspection_sheet.dart';
 import '../../core/widgets/meeting_record_dialog.dart';
+import '../../core/widgets/reprogramming_dialog.dart';
 
 class SuperAdminShellScreen extends StatefulWidget {
   const SuperAdminShellScreen({super.key});
@@ -232,6 +233,8 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                                   ],
                                 ),
                               ),
+                              const WeekSelectorPill(),
+                              const SizedBox(width: 8),
                               Stack(
                                 clipBehavior: Clip.none,
                                 children: [
