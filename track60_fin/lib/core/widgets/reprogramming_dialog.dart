@@ -72,6 +72,7 @@ class ReprogrammingDialog extends StatefulWidget {
 
 class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
   late int _selectedTargetDay;
+  late bool _hasSchedule;
   late String _timeStart;
   late String _timeEnd;
   final TextEditingController _motivoController = TextEditingController();
@@ -98,8 +99,9 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
     _selectedTargetDay = validDays.isNotEmpty
         ? validDays.first
         : (widget.instance.day < 6 ? widget.instance.day + 1 : 1);
-    _timeStart = _isValidClock(widget.instance.timeStart) ? widget.instance.timeStart : '08:00';
-    _timeEnd = _isValidClock(widget.instance.timeEnd) ? widget.instance.timeEnd : '09:00';
+    _hasSchedule = _isValidClock(widget.instance.timeStart);
+    _timeStart = _hasSchedule ? widget.instance.timeStart : '08:00';
+    _timeEnd = (_hasSchedule && _isValidClock(widget.instance.timeEnd)) ? widget.instance.timeEnd : '09:00';
   }
 
   bool _isValidClock(String value) {
@@ -235,95 +237,104 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 16),
-              const Text(
-                'Ajustar horario (opcional):',
-                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+              const SizedBox(height: 12),
+              SwitchListTile.adaptive(
+                dense: true,
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Definir / ajustar horario', style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B))),
+                subtitle: Text(
+                  _hasSchedule ? '$_timeStart - $_timeEnd' : 'Sin hora definida',
+                  style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                ),
+                value: _hasSchedule,
+                onChanged: (v) => setState(() => _hasSchedule = v),
               ),
-              const SizedBox(height: 8),
-              Row(
-                children: [
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _pickTime(true),
-                      borderRadius: BorderRadius.circular(10),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Hora Inicio',
-                          labelStyle: const TextStyle(fontSize: 11.5),
-                          prefixIcon: const Icon(Icons.schedule_rounded, size: 18, color: Color(0xFF002F6C)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Text(_timeStart, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: InkWell(
-                      onTap: () => _pickTime(false),
-                      borderRadius: BorderRadius.circular(10),
-                      child: InputDecorator(
-                        decoration: InputDecoration(
-                          labelText: 'Hora Fin',
-                          labelStyle: const TextStyle(fontSize: 11.5),
-                          prefixIcon: const Icon(Icons.timer_off_outlined, size: 18, color: Color(0xFF002F6C)),
-                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                        ),
-                        child: Text(_timeEnd, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-                  const SizedBox(height: 16),
-              Builder(
-                builder: (ctx) {
-                  final provider = Provider.of<StandardWorkProvider>(ctx, listen: false);
-                  final sMin = parseClockMinutes(_timeStart);
-                  final eMin = parseClockMinutes(_timeEnd);
-                  final invalidRange = sMin != null && eMin != null && sMin >= eMin;
-                  final conflict = invalidRange
-                      ? null
-                      : findScheduleConflict(
-                          allInstances: provider.instances,
-                          days: [_selectedTargetDay],
-                          timeStart: _timeStart,
-                          timeEnd: _timeEnd,
-                          userId: widget.instance.userId,
-                          plantId: widget.instance.plantId,
-                          excludeInstanceId: widget.instance.id,
-                        );
-                  if (!invalidRange && conflict == null) return const SizedBox.shrink();
-                  const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
-                  final msg = invalidRange
-                      ? 'La Hora Fin debe ser posterior a la Hora Inicio.'
-                      : 'Cruce el ${dayNames[conflict!.day] ?? "día"}: ya tienes "${conflict.existing.nombre}" (${conflict.existing.timeStart} - ${conflict.existing.timeEnd}).';
-                  return Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFEF2F2),
-                      borderRadius: BorderRadius.circular(10),
-                      border: Border.all(color: const Color(0xFFFCA5A5)),
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            msg,
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B)),
+              if (_hasSchedule) ...[
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _pickTime(true),
+                        borderRadius: BorderRadius.circular(10),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Hora Inicio',
+                            labelStyle: const TextStyle(fontSize: 11.5),
+                            prefixIcon: const Icon(Icons.schedule_rounded, size: 18, color: Color(0xFF002F6C)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
                           ),
+                          child: Text(_timeStart, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
                         ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: InkWell(
+                        onTap: () => _pickTime(false),
+                        borderRadius: BorderRadius.circular(10),
+                        child: InputDecorator(
+                          decoration: InputDecoration(
+                            labelText: 'Hora Fin',
+                            labelStyle: const TextStyle(fontSize: 11.5),
+                            prefixIcon: const Icon(Icons.timer_off_outlined, size: 18, color: Color(0xFF002F6C)),
+                            contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                          ),
+                          child: Text(_timeEnd, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 12),
+                Builder(
+                  builder: (ctx) {
+                    final provider = Provider.of<StandardWorkProvider>(ctx, listen: false);
+                    final sMin = parseClockMinutes(_timeStart);
+                    final eMin = parseClockMinutes(_timeEnd);
+                    final invalidRange = sMin != null && eMin != null && sMin >= eMin;
+                    final conflict = invalidRange
+                        ? null
+                        : findScheduleConflict(
+                            allInstances: provider.instances,
+                            days: [_selectedTargetDay],
+                            timeStart: _timeStart,
+                            timeEnd: _timeEnd,
+                            userId: widget.instance.userId,
+                            plantId: widget.instance.plantId,
+                            excludeInstanceId: widget.instance.id,
+                          );
+                    if (!invalidRange && conflict == null) return const SizedBox.shrink();
+                    const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+                    final msg = invalidRange
+                        ? 'La Hora Fin debe ser posterior a la Hora Inicio.'
+                        : 'Cruce el ${dayNames[conflict!.day] ?? "día"}: ya tienes "${conflict.existing.nombre}" (${conflict.existing.timeStart} - ${conflict.existing.timeEnd}).';
+                    return Container(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFEF2F2),
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(color: const Color(0xFFFCA5A5)),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              msg,
+                              style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B)),
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                ),
+              ],
               const Text(
                 'Motivo (opcional):',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
@@ -358,27 +369,29 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
         ),
         ElevatedButton(
           onPressed: () {
-            final provider = Provider.of<StandardWorkProvider>(context, listen: false);
-            final sMin = parseClockMinutes(_timeStart);
-            final eMin = parseClockMinutes(_timeEnd);
-            if (sMin != null && eMin != null && sMin >= eMin) return;
-            final conflict = findScheduleConflict(
-              allInstances: provider.instances,
-              days: [_selectedTargetDay],
-              timeStart: _timeStart,
-              timeEnd: _timeEnd,
-              userId: widget.instance.userId,
-              plantId: widget.instance.plantId,
-              excludeInstanceId: widget.instance.id,
-            );
-            if (conflict != null) return;
+            if (_hasSchedule) {
+              final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+              final sMin = parseClockMinutes(_timeStart);
+              final eMin = parseClockMinutes(_timeEnd);
+              if (sMin != null && eMin != null && sMin >= eMin) return;
+              final conflict = findScheduleConflict(
+                allInstances: provider.instances,
+                days: [_selectedTargetDay],
+                timeStart: _timeStart,
+                timeEnd: _timeEnd,
+                userId: widget.instance.userId,
+                plantId: widget.instance.plantId,
+                excludeInstanceId: widget.instance.id,
+              );
+              if (conflict != null) return;
+            }
             if (_formKey.currentState!.validate()) {
               final motivo = _motivoController.text.trim();
               widget.onConfirm(
                 _selectedTargetDay,
                 motivo.isEmpty ? 'Reprogramada dentro de la semana' : motivo,
-                _timeStart,
-                _timeEnd,
+                _hasSchedule ? _timeStart : 'Sin hora',
+                _hasSchedule ? _timeEnd : '--:--',
               );
               Navigator.pop(context);
             }

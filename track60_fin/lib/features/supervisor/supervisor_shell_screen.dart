@@ -1058,6 +1058,38 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                   ],
                 ),
               ),
+              if (!provider.isViewingCurrentWeek) ...[
+                const SizedBox(height: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFFBEB),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: const Color(0xFFFCD34D)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.history_rounded, size: 17, color: Color(0xFFB45309)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'Viendo historial (${provider.currentWeekKey}) · Solo lectura',
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: () => provider.setWeekKey(provider.activeWeekKey),
+                        style: TextButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                          minimumSize: Size.zero,
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        child: const Text('Volver a esta semana', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: _kSupNavy)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               if (DateTime.now().weekday == DateTime.sunday && provider.isViewingCurrentWeek) ...[
                 const SizedBox(height: 8),
                 _buildSupSundayPrepBanner(allMy),
@@ -1304,11 +1336,15 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
   }
 
   bool _isSupFutureDay(int day) {
+    final prov = Provider.of<StandardWorkProvider>(context, listen: false);
+    if (!prov.isViewingCurrentWeek) return false;
     final w = DateTime.now().weekday;
     return w == DateTime.sunday || day > w;
   }
 
   bool _isSupPastDay(int day) {
+    final prov = Provider.of<StandardWorkProvider>(context, listen: false);
+    if (!prov.isViewingCurrentWeek) return true;
     final w = DateTime.now().weekday;
     return w <= 6 && day < w;
   }

@@ -175,6 +175,10 @@ public class ActivityController {
             @RequestBody List<ActivityInstanceDocument> instances) {
         var current = scope.currentUser();
         boolean isLeaderOrAdmin = current.isSuperAdmin() || current.isPlantAdmin();
+        java.util.Set<String> seenKeys = new java.util.HashSet<>();
+        java.util.Map<String, java.util.List<ActivityInstanceDocument>> existingByWeek = new java.util.HashMap<>();
+        java.util.List<ActivityInstanceDocument> toSave = new java.util.ArrayList<>();
+
         for (ActivityInstanceDocument inst : instances) {
             String targetPlant = current.isSuperAdmin() ? inst.getPlantId() : current.getPlantId();
             scope.requirePlantAccess(targetPlant);
@@ -182,8 +186,23 @@ public class ActivityController {
                 throw ApiException.forbidden("Solo puedes generar instancias asignadas a tu usuario.");
             }
             inst.setPlantId(targetPlant);
+
+            String wk = (inst.getWeekKey() == null || inst.getWeekKey().isBlank()) ? "W1" : inst.getWeekKey();
+            inst.setWeekKey(wk);
+            java.util.List<ActivityInstanceDocument> weekExisting = existingByWeek.computeIfAbsent(
+                    wk, instanceRepository::findByWeekKey);
+
+            String key = inst.getActivityId() + "|" + inst.getUserId() + "|" + inst.getDay() + "|" + wk + "|" + targetPlant;
+            boolean alreadyInDb = weekExisting.stream().anyMatch(ex ->
+                    key.equals(ex.getActivityId() + "|" + ex.getUserId() + "|" + ex.getDay() + "|" + ex.getWeekKey() + "|" + ex.getPlantId()));
+            if (!alreadyInDb && seenKeys.add(key)) {
+                toSave.add(inst);
+            }
         }
-        return ApiResponse.ok(instanceRepository.saveAll(instances), "Instancias sincronizadas");
+        if (toSave.isEmpty()) {
+            return ApiResponse.ok(java.util.Collections.emptyList(), "Instancias ya sincronizadas");
+        }
+        return ApiResponse.ok(instanceRepository.saveAll(toSave), "Instancias sincronizadas");
     }
 
     @PutMapping("/instances/{id}")

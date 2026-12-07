@@ -4328,6 +4328,42 @@ class StandardWorkProvider with ChangeNotifier {
       }
     }
 
+    final currentDef = _activities.where((a) => a.id == activityId).firstOrNull;
+    final effectiveAct = (currentDef ??
+            ActivityModel(
+              id: activityId,
+              plantId: targetPlantId ?? 'ALL',
+              userId: targetUserId ?? 'ALL',
+              nombre: nombre,
+              descripcion: descripcion,
+              area: area,
+              category: category,
+              timeStart: timeStart,
+              timeEnd: timeEnd,
+              fija: fija,
+              prioridad: prioridad,
+            ))
+        .copyWith(
+      frecuencia: frecuencia ?? currentDef?.frecuencia ?? 'semanal',
+      semanaMes: semanaMes ?? currentDef?.semanaMes ?? 1,
+    );
+
+    if (isViewingCurrentWeek && !shouldGenerateForWeek(effectiveAct, _currentWeekKey)) {
+      for (final inst in existing) {
+        if (!inst.done && inst.id != null) {
+          await _db.deleteInstance(inst.id!);
+          final rInstId = _remoteInstanceIds[inst.id!];
+          if (rInstId != null && hasToken) {
+            try {
+              await ApiClient.instance.delete('/activities/instances/$rInstId');
+            } catch (_) {}
+          }
+        }
+      }
+      await refreshData();
+      return;
+    }
+
     // Si cambiaron los días o el alcance de planta/usuario, reconstruir las instancias pendientes conservando las completadas
     if (days != null && days.isNotEmpty && (targetPlantId != null || targetUserId != null)) {
       for (final inst in existing) {
