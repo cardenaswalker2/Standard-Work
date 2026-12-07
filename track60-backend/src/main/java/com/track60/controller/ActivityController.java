@@ -44,7 +44,8 @@ public class ActivityController {
     public ApiResponse<List<ActivityDocument>> list(@RequestParam(required = false) String plantId) {
         var current = scope.currentUser();
         if (current.isSuperAdmin()) {
-            return ApiResponse.ok(plantId != null ? activityRepository.findByPlantId(plantId) : activityRepository.findAll());
+            return ApiResponse
+                    .ok(plantId != null ? activityRepository.findByPlantId(plantId) : activityRepository.findAll());
         }
         return ApiResponse.ok(activityRepository.findByPlantId(current.getPlantId()));
     }
@@ -63,7 +64,8 @@ public class ActivityController {
                     .stream().mapToInt(CapacityRequestDocument::getCuposSolicitados).sum();
             int allowed = plantAdminBaseLimit + extraApproved;
             if (currentLocalCount >= allowed) {
-                throw ApiException.conflict("Capacidad de creación alcanzada (" + currentLocalCount + "/" + allowed + "). Solicita una ampliación al Super Admin.");
+                throw ApiException.conflict("Capacidad de creación alcanzada (" + currentLocalCount + "/" + allowed
+                        + "). Solicita una ampliación al Super Admin.");
             }
         }
 
@@ -115,8 +117,10 @@ public class ActivityController {
         existing.setPlanAccionObligatorio(req.isPlanAccionObligatorio());
         existing.setInstrucciones(req.getInstrucciones());
         existing.setCriteriosCumplimiento(req.getCriteriosCumplimiento());
-        if (req.getUserId() != null) existing.setUserId(req.getUserId());
-        if (req.getPlantId() != null) existing.setPlantId(req.getPlantId());
+        if (req.getUserId() != null)
+            existing.setUserId(req.getUserId());
+        if (req.getPlantId() != null)
+            existing.setPlantId(req.getPlantId());
 
         ActivityDocument saved = activityRepository.save(existing);
 
@@ -161,7 +165,7 @@ public class ActivityController {
     public ApiResponse<List<ActivityInstanceDocument>> createInstancesBatch(
             @RequestBody List<ActivityInstanceDocument> instances) {
         var current = scope.currentUser();
-        boolean isLeaderOrAdmin = current.isSuperAdmin() || current.isAdmin();
+        boolean isLeaderOrAdmin = current.isSuperAdmin() || current.isPlantAdmin();
         for (ActivityInstanceDocument inst : instances) {
             String targetPlant = current.isSuperAdmin() ? inst.getPlantId() : current.getPlantId();
             scope.requirePlantAccess(targetPlant);
@@ -183,8 +187,10 @@ public class ActivityController {
         int oldDay = existing.getDay();
         existing.setDay(req.getDay());
         existing.setOrig(req.getOrig());
-        if (req.getTimeStart() != null) existing.setTimeStart(req.getTimeStart());
-        if (req.getTimeEnd() != null) existing.setTimeEnd(req.getTimeEnd());
+        if (req.getTimeStart() != null)
+            existing.setTimeStart(req.getTimeStart());
+        if (req.getTimeEnd() != null)
+            existing.setTimeEnd(req.getTimeEnd());
         existing.setFija(req.isFija());
         existing.setUserId(req.getUserId());
         existing.setPlantId(req.getPlantId());
@@ -199,7 +205,7 @@ public class ActivityController {
 
         if (oldDay != req.getDay() || "Reprogramada".equalsIgnoreCase(req.getState())) {
             var current = scope.currentUser();
-            String[] dayNames = {"", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"};
+            String[] dayNames = { "", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb" };
             String fromLbl = (oldDay >= 1 && oldDay <= 6) ? dayNames[oldDay] : ("Día " + oldDay);
             String toLbl = (req.getDay() >= 1 && req.getDay() <= 6) ? dayNames[req.getDay()] : ("Día " + req.getDay());
             String motivo = req.getMotivoNoRealizada() != null && !req.getMotivoNoRealizada().isBlank()
@@ -214,7 +220,8 @@ public class ActivityController {
                             .targetUserId(u.getId())
                             .plantId(existing.getPlantId())
                             .titulo("Actividad Reprogramada")
-                            .mensaje(current.getNombre() + " movió \"" + existing.getNombre() + "\" de " + fromLbl + " a " + toLbl + ". Motivo: " + motivo)
+                            .mensaje(current.getNombre() + " movió \"" + existing.getNombre() + "\" de " + fromLbl
+                                    + " a " + toLbl + ". Motivo: " + motivo)
                             .tipo("alerta")
                             .autor(current.getNombre())
                             .leida(false)
@@ -290,4 +297,3 @@ public class ActivityController {
         return ApiResponse.ok(instanceRepository.save(inst), "Actividad reabierta a pendiente");
     }
 }
-
