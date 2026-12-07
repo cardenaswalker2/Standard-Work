@@ -160,11 +160,14 @@ public class ActivityController {
     @PostMapping("/instances/batch")
     public ApiResponse<List<ActivityInstanceDocument>> createInstancesBatch(
             @RequestBody List<ActivityInstanceDocument> instances) {
-        scope.requireAdminOrSuperAdmin();
         var current = scope.currentUser();
+        boolean isLeaderOrAdmin = current.isSuperAdmin() || current.isAdmin();
         for (ActivityInstanceDocument inst : instances) {
             String targetPlant = current.isSuperAdmin() ? inst.getPlantId() : current.getPlantId();
             scope.requirePlantAccess(targetPlant);
+            if (!isLeaderOrAdmin && !current.getUserId().equals(inst.getUserId())) {
+                throw ApiException.forbidden("Solo puedes generar instancias asignadas a tu usuario.");
+            }
             inst.setPlantId(targetPlant);
         }
         return ApiResponse.ok(instanceRepository.saveAll(instances), "Instancias sincronizadas");

@@ -655,54 +655,58 @@ class StandardWorkProvider with ChangeNotifier {
           }
         }
         if (payload.isNotEmpty) {
-          await ApiClient.instance.post('/activities/instances/batch', payload);
-          final refreshed = await _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$_currentWeekKey');
-          if (refreshed is List) {
-            _instances = refreshed.whereType<Map>().map((raw) {
-              final m = Map<String, dynamic>.from(raw);
-              final rActId = m['activityId']?.toString() ?? '';
-              final localActId = _remoteActivityIds.entries
-                      .where((e) => e.value == rActId)
-                      .map((e) => e.key)
-                      .firstOrNull ??
-                  0;
-              final localId = m['id']?.toString().hashCode ?? DateTime.now().microsecondsSinceEpoch;
-              final rId = m['id']?.toString();
-              if (rId != null) _remoteInstanceIds[localId] = rId;
-              return ActivityInstance(
-                id: localId,
-                activityId: localActId,
-                userId: m['userId']?.toString() ?? 'ALL',
-                plantId: m['plantId']?.toString() ?? 'ALL',
-                weekKey: m['weekKey']?.toString() ?? _currentWeekKey,
-                nombre: m['nombre']?.toString() ?? '',
-                descripcion: m['descripcion']?.toString() ?? '',
-                area: m['area']?.toString() ?? 'General',
-                category: m['category']?.toString() ?? 'General',
-                timeStart: m['timeStart']?.toString() ?? '08:00',
-                timeEnd: m['timeEnd']?.toString() ?? '09:00',
-                prioridad: m['prioridad']?.toString() ?? 'Media',
-                day: (m['day'] as num?)?.toInt() ?? 1,
-                orig: (m['orig'] as num?)?.toInt() ?? (m['day'] as num?)?.toInt() ?? 1,
-                fija: m['fija'] == true,
-                done: m['done'] == true,
-                state: m['state']?.toString() ?? 'Pendiente',
-                observaciones: m['observaciones']?.toString(),
-                motivoNoRealizada: m['motivoNoRealizada']?.toString(),
-                subtasksTotal: (m['subtasksTotal'] as num?)?.toInt() ?? 0,
-                subtasksReported: (m['subtasksReported'] as num?)?.toInt() ?? 0,
-                subtasksApproved: (m['subtasksApproved'] as num?)?.toInt() ?? 0,
-                tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
-                requierePlanAccion: m['requierePlanAccion'] == true,
-                planAccionObligatorio: m['planAccionObligatorio'] == true,
-                instrucciones: m['instrucciones']?.toString() ?? '',
-                criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
-                reqFoto: m['reqFoto'] == true,
-                reqMedicion: m['reqMedicion'] == true,
-                reqComentario: m['reqComentario'] == true,
-              );
-            }).toList();
-            return;
+          try {
+            await ApiClient.instance.post('/activities/instances/batch', payload);
+            final refreshed = await _safeCloudGet('/activities/instances?plantId=$targetPlantForInst&weekKey=$_currentWeekKey');
+            if (refreshed is List && refreshed.isNotEmpty) {
+              _instances = refreshed.whereType<Map>().map((raw) {
+                final m = Map<String, dynamic>.from(raw);
+                final rActId = m['activityId']?.toString() ?? '';
+                final localActId = _remoteActivityIds.entries
+                        .where((e) => e.value == rActId)
+                        .map((e) => e.key)
+                        .firstOrNull ??
+                    0;
+                final localId = m['id']?.toString().hashCode ?? DateTime.now().microsecondsSinceEpoch;
+                final rId = m['id']?.toString();
+                if (rId != null) _remoteInstanceIds[localId] = rId;
+                return ActivityInstance(
+                  id: localId,
+                  activityId: localActId,
+                  userId: m['userId']?.toString() ?? 'ALL',
+                  plantId: m['plantId']?.toString() ?? 'ALL',
+                  weekKey: m['weekKey']?.toString() ?? _currentWeekKey,
+                  nombre: m['nombre']?.toString() ?? '',
+                  descripcion: m['descripcion']?.toString() ?? '',
+                  area: m['area']?.toString() ?? 'General',
+                  category: m['category']?.toString() ?? 'General',
+                  timeStart: m['timeStart']?.toString() ?? '08:00',
+                  timeEnd: m['timeEnd']?.toString() ?? '09:00',
+                  prioridad: m['prioridad']?.toString() ?? 'Media',
+                  day: (m['day'] as num?)?.toInt() ?? 1,
+                  orig: (m['orig'] as num?)?.toInt() ?? (m['day'] as num?)?.toInt() ?? 1,
+                  fija: m['fija'] == true,
+                  done: m['done'] == true,
+                  state: m['state']?.toString() ?? 'Pendiente',
+                  observaciones: m['observaciones']?.toString(),
+                  motivoNoRealizada: m['motivoNoRealizada']?.toString(),
+                  subtasksTotal: (m['subtasksTotal'] as num?)?.toInt() ?? 0,
+                  subtasksReported: (m['subtasksReported'] as num?)?.toInt() ?? 0,
+                  subtasksApproved: (m['subtasksApproved'] as num?)?.toInt() ?? 0,
+                  tipoActividad: m['tipoActividad']?.toString() ?? 'ejecucion',
+                  requierePlanAccion: m['requierePlanAccion'] == true,
+                  planAccionObligatorio: m['planAccionObligatorio'] == true,
+                  instrucciones: m['instrucciones']?.toString() ?? '',
+                  criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+                  reqFoto: m['reqFoto'] == true,
+                  reqMedicion: m['reqMedicion'] == true,
+                  reqComentario: m['reqComentario'] == true,
+                );
+              }).toList();
+              return;
+            }
+          } catch (e) {
+            debugPrint('Fallback local en rollover semanal (cloud batch): $e');
           }
         }
       }
