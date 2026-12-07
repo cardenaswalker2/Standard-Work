@@ -3972,6 +3972,25 @@ class _SuperAdminCorporateDispatchTabState extends State<_SuperAdminCorporateDis
           Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
+              Builder(
+                builder: (bCtx) {
+                  final acts = Provider.of<StandardWorkProvider>(bCtx, listen: false).activities;
+                  final actDef = acts.where((a) => a.id == first.activityId).firstOrNull;
+                  final freqLbl = formatFrequencyLabel(actDef?.frecuencia ?? 'semanal', actDef?.semanaMes ?? 1);
+                  return Container(
+                    margin: const EdgeInsets.only(right: 6),
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFF002F6C).withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '🔁 $freqLbl',
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Color(0xFF002F6C)),
+                    ),
+                  );
+                },
+              ),
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                 decoration: BoxDecoration(
@@ -4563,6 +4582,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
   String _categoria = 'General';
   String _prioridad = 'Alta';
   bool _fija = true;
+  String _frecuencia = 'semanal';
+  int _semanaMes = 1;
   String _tipoActividad = 'ejecucion'; // 'ejecucion' o 'registro'
   bool _incluyeReunion = false;
   final _reunionHoraCtrl = TextEditingController(text: '08:00 AM');
@@ -4598,6 +4619,12 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
       _prioridad = e.prioridad.isEmpty ? 'Alta' : e.prioridad;
       _fija = e.fija;
       _tipoActividad = e.tipoActividad;
+      final acts = Provider.of<StandardWorkProvider>(context, listen: false).activities;
+      final actDef = acts.where((a) => a.id == e.activityId).firstOrNull;
+      if (actDef != null) {
+        _frecuencia = actDef.frecuencia;
+        _semanaMes = actDef.semanaMes;
+      }
       _requierePlanAccion = e.requierePlanAccion || e.planAccionObligatorio;
       _planAccionObligatorio = e.planAccionObligatorio;
       final prefill = MeetingPrefillData.decode(e.criteriosCumplimiento);
@@ -4930,6 +4957,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
           targetPlantId: _targetPlanta,
           targetUserId: _targetUserId,
           subtasks: effectiveSubtasks,
+          frecuencia: _frecuencia,
+          semanaMes: _semanaMes,
         );
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -4958,6 +4987,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
         requierePlanAccion: _requierePlanAccion || _planAccionObligatorio,
         planAccionObligatorio: _planAccionObligatorio,
         criteriosCumplimiento: planCriteria,
+        frecuencia: _frecuencia,
+        semanaMes: _semanaMes,
         targetPlantIds: _targetPlanta == 'ALL' ? null : [_targetPlanta],
         targetUserIds: _targetUserId == 'ALL' ? null : [_targetUserId],
       );
@@ -5557,6 +5588,20 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                         ),
                       );
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  FrequencySelectorBlock(
+                    frequency: _frecuencia,
+                    weekOfMonth: _semanaMes,
+                    onFrequencyChanged: (val) => setState(() {
+                      _frecuencia = val;
+                      if (val == 'diaria') {
+                        _selectedDays
+                          ..clear()
+                          ..addAll([1, 2, 3, 4, 5]);
+                      }
+                    }),
+                    onWeekOfMonthChanged: (w) => setState(() => _semanaMes = w),
                   ),
                   const SizedBox(height: 12),
 

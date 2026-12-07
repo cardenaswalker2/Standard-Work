@@ -693,6 +693,9 @@ class DatabaseHelper {
       await _safeAddColumn(db, 'proplanes', 'porcentajeAvance REAL DEFAULT 0.0');
       await _safeAddColumn(db, 'proplanes', 'requiereRevision INTEGER DEFAULT 0');
       await _safeAddColumn(db, 'proplanes', 'revisorId TEXT');
+      await _safeAddColumn(db, 'activities', "frecuencia TEXT NOT NULL DEFAULT 'semanal'");
+      await _safeAddColumn(db, 'activities', 'semanaMes INTEGER NOT NULL DEFAULT 1');
+      await _safeAddColumn(db, 'activities', "anchorWeekKey TEXT DEFAULT ''");
 
       final countRes = await db.rawQuery('SELECT COUNT(*) FROM users');
       final count = Sqflite.firstIntValue(countRes) ?? 0;
@@ -760,7 +763,10 @@ class DatabaseHelper {
         requierePlanAccion INTEGER NOT NULL DEFAULT 0,
         planAccionObligatorio INTEGER NOT NULL DEFAULT 0,
         instrucciones TEXT DEFAULT '',
-        criteriosCumplimiento TEXT DEFAULT ''
+        criteriosCumplimiento TEXT DEFAULT '',
+        frecuencia TEXT NOT NULL DEFAULT 'semanal',
+        semanaMes INTEGER NOT NULL DEFAULT 1,
+        anchorWeekKey TEXT DEFAULT ''
       )
     ''');
 
@@ -794,7 +800,10 @@ class DatabaseHelper {
         requierePlanAccion INTEGER NOT NULL DEFAULT 0,
         planAccionObligatorio INTEGER NOT NULL DEFAULT 0,
         instrucciones TEXT DEFAULT '',
-        criteriosCumplimiento TEXT DEFAULT ''
+        criteriosCumplimiento TEXT DEFAULT '',
+        frecuencia TEXT NOT NULL DEFAULT 'semanal',
+        semanaMes INTEGER NOT NULL DEFAULT 1,
+        anchorWeekKey TEXT DEFAULT ''
       )
     ''');
 

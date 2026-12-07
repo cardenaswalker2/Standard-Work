@@ -643,3 +643,162 @@ class WeekSelectorPill extends StatelessWidget {
   }
 }
 
+String formatFrequencyLabel(String frecuencia, [int semanaMes = 1]) {
+  switch (frecuencia.trim().toLowerCase()) {
+    case 'diaria':
+      return 'Diaria';
+    case 'quincenal':
+      return 'Quincenal';
+    case 'mensual':
+      return 'Mensual (${semanaMes}ª sem)';
+    case 'unica':
+      return 'No se repite';
+    case 'semanal':
+    default:
+      return 'Semanal';
+  }
+}
+
+/// Selector visual estilo Google Calendar para frecuencia de repetición al crear o editar actividades.
+class FrequencySelectorBlock extends StatelessWidget {
+  final String frequency;
+  final int weekOfMonth;
+  final ValueChanged<String> onFrequencyChanged;
+  final ValueChanged<int> onWeekOfMonthChanged;
+
+  const FrequencySelectorBlock({
+    super.key,
+    required this.frequency,
+    required this.weekOfMonth,
+    required this.onFrequencyChanged,
+    required this.onWeekOfMonthChanged,
+  });
+
+  static const _options = [
+    ('diaria', 'Diaria'),
+    ('semanal', 'Semanal'),
+    ('quincenal', 'Quincenal'),
+    ('mensual', 'Mensual'),
+    ('unica', 'No se repite'),
+  ];
+
+  String _subtitleFor(String f) {
+    switch (f) {
+      case 'diaria':
+        return 'Se repite todas las semanas en los días laborales marcados.';
+      case 'quincenal':
+        return 'Se repite cada 2 semanas (semana por medio) en los días elegidos.';
+      case 'mensual':
+        return 'Se repite 1 vez al mes en la ${weekOfMonth}ª semana del mes.';
+      case 'unica':
+        return 'Solo aplica esta semana; no se vuelve a generar en las siguientes.';
+      case 'semanal':
+      default:
+        return 'Se repite todas las semanas en los días seleccionados.';
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFE2E8F0)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.repeat_rounded, size: 16, color: Color(0xFF002F6C)),
+              SizedBox(width: 6),
+              Text(
+                'Frecuencia / Repetición',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: Color(0xFF0F172A)),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: _options.map((opt) {
+              final key = opt.$1;
+              final label = opt.$2;
+              final selected = frequency == key;
+              return InkWell(
+                onTap: () => onFrequencyChanged(key),
+                borderRadius: BorderRadius.circular(9),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                  decoration: BoxDecoration(
+                    color: selected ? const Color(0xFF002F6C) : const Color(0xFFF8FAFC),
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(
+                      color: selected ? const Color(0xFF002F6C) : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                      color: selected ? Colors.white : const Color(0xFF334155),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+          if (frequency == 'mensual') ...[
+            const SizedBox(height: 10),
+            const Text(
+              'Semana del mes:',
+              style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF475569)),
+            ),
+            const SizedBox(height: 6),
+            Row(
+              children: [1, 2, 3, 4].map((w) {
+                final sel = weekOfMonth == w;
+                return Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(right: w == 4 ? 0 : 6),
+                    child: InkWell(
+                      onTap: () => onWeekOfMonthChanged(w),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(vertical: 7),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: sel ? const Color(0xFF007AFF) : const Color(0xFFF1F5F9),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: sel ? const Color(0xFF007AFF) : const Color(0xFFCBD5E1)),
+                        ),
+                        child: Text(
+                          '${w}ª sem',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w700,
+                            color: sel ? Colors.white : const Color(0xFF334155),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                );
+              }).toList(),
+            ),
+          ],
+          const SizedBox(height: 8),
+          Text(
+            _subtitleFor(frequency),
+            style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+          ),
+        ],
+      ),
+    );
+  }
+}
+

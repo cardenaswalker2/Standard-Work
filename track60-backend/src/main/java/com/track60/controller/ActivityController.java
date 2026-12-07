@@ -117,6 +117,15 @@ public class ActivityController {
         existing.setPlanAccionObligatorio(req.isPlanAccionObligatorio());
         existing.setInstrucciones(req.getInstrucciones());
         existing.setCriteriosCumplimiento(req.getCriteriosCumplimiento());
+        if (req.getFrecuencia() != null && !req.getFrecuencia().isBlank()) {
+            existing.setFrecuencia(req.getFrecuencia());
+        }
+        if (req.getSemanaMes() >= 1 && req.getSemanaMes() <= 4) {
+            existing.setSemanaMes(req.getSemanaMes());
+        }
+        if (req.getAnchorWeekKey() != null) {
+            existing.setAnchorWeekKey(req.getAnchorWeekKey());
+        }
         if (req.getUserId() != null)
             existing.setUserId(req.getUserId());
         if (req.getPlantId() != null)

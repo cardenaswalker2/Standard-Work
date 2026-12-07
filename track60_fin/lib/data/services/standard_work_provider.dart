@@ -203,6 +203,9 @@ class StandardWorkProvider with ChangeNotifier {
         'planAccionObligatorio': a.planAccionObligatorio,
         'instrucciones': a.instrucciones,
         'criteriosCumplimiento': a.criteriosCumplimiento,
+        'frecuencia': a.frecuencia,
+        'semanaMes': a.semanaMes,
+        'anchorWeekKey': a.anchorWeekKey,
       };
 
   Map<String, dynamic> _instanceToCloudMap(ActivityInstance i, {String? remoteActivityId}) => {
@@ -517,6 +520,44 @@ class StandardWorkProvider with ChangeNotifier {
     }
   }
 
+  /// Evalúa si una actividad debe generarse en [weekKey] según su frecuencia ('diaria', 'semanal', 'quincenal', 'mensual', 'unica').
+  static bool shouldGenerateForWeek(ActivityModel act, String weekKey) {
+    final freq = act.frecuencia.trim().toLowerCase();
+    if (freq == 'diaria' || freq == 'semanal' || freq.isEmpty) return true;
+    if (freq == 'unica') {
+      return act.anchorWeekKey.isEmpty || act.anchorWeekKey == weekKey;
+    }
+
+    int? parseWeekOrd(String wk) {
+      final m = RegExp(r'^(\d{4})-W(\d{2})$').firstMatch(wk.trim());
+      if (m == null) return null;
+      final year = int.parse(m.group(1)!);
+      final week = int.parse(m.group(2)!);
+      return year * 53 + week;
+    }
+
+    if (freq == 'quincenal') {
+      final currOrd = parseWeekOrd(weekKey);
+      final anchorOrd = parseWeekOrd(act.anchorWeekKey);
+      if (currOrd == null || anchorOrd == null) return true;
+      return ((currOrd - anchorOrd).abs() % 2) == 0;
+    }
+
+    if (freq == 'mensual') {
+      final m = RegExp(r'^(\d{4})-W(\d{2})$').firstMatch(weekKey.trim());
+      if (m == null) return true;
+      final year = int.parse(m.group(1)!);
+      final week = int.parse(m.group(2)!);
+      final jan4 = DateTime(year, 1, 4);
+      final mondayWeek1 = jan4.subtract(Duration(days: jan4.weekday - 1));
+      final mondayTarget = mondayWeek1.add(Duration(days: (week - 1) * 7));
+      final weekOfMonth = ((mondayTarget.day - 1) ~/ 7 + 1).clamp(1, 4);
+      return weekOfMonth == act.semanaMes.clamp(1, 4);
+    }
+
+    return true;
+  }
+
   Future<void> _ensureCurrentWeekInstances({
     required bool hasToken,
     required String targetPlantForInst,
@@ -530,6 +571,7 @@ class StandardWorkProvider with ChangeNotifier {
       final missingActs = _activities.where((a) {
         if (a.id == null) return false;
         if (existingActIds.contains(a.id)) return false;
+        if (!shouldGenerateForWeek(a, _currentWeekKey)) return false;
         if (_currentUser!.isOperator) {
           final samePlant = a.plantId == 'ALL' || a.plantId == _currentUser!.plantId;
           if (!samePlant) return false;
@@ -1210,6 +1252,9 @@ class StandardWorkProvider with ChangeNotifier {
           planAccionObligatorio: m['planAccionObligatorio'] == true,
           instrucciones: m['instrucciones']?.toString() ?? '',
           criteriosCumplimiento: m['criteriosCumplimiento']?.toString() ?? '',
+          frecuencia: m['frecuencia']?.toString() ?? 'semanal',
+          semanaMes: (m['semanaMes'] as num?)?.toInt() ?? 1,
+          anchorWeekKey: m['anchorWeekKey']?.toString() ?? '',
         );
       }).toList();
     } else {
@@ -1758,6 +1803,9 @@ class StandardWorkProvider with ChangeNotifier {
     bool planAccionObligatorio = false,
     String instrucciones = '',
     String criteriosCumplimiento = '',
+    String frecuencia = 'semanal',
+    int semanaMes = 1,
+    String? anchorWeekKey,
     List<String>? targetPlantIds,
     List<String>? targetUserIds,
     bool skipRefresh = false,
@@ -1792,6 +1840,9 @@ class StandardWorkProvider with ChangeNotifier {
       planAccionObligatorio: planAccionObligatorio,
       instrucciones: instrucciones,
       criteriosCumplimiento: criteriosCumplimiento,
+      frecuencia: frecuencia,
+      semanaMes: semanaMes,
+      anchorWeekKey: anchorWeekKey ?? _currentWeekKey,
     );
 
     final actId = await _db.insertActivity(act);
@@ -2365,6 +2416,16 @@ class StandardWorkProvider with ChangeNotifier {
 
       final isDaily = item.dias.split(',').length >= 4;
       final isFixed = isDaily || item.tipo == 'registro';
+      final lowName = item.nombre.toLowerCase();
+      final freq = isDaily
+          ? 'diaria'
+          : (lowName.contains('capacidad y productividad')
+              ? 'quincenal'
+              : ((lowName.contains('alertas y reclamos') ||
+                      lowName.contains('global safety') ||
+                      lowName.contains('informe de indicadores'))
+                  ? 'mensual'
+                  : 'semanal'));
 
       await dispatchCorporateActivity(
         nombre: item.nombre,
@@ -2380,6 +2441,9 @@ class StandardWorkProvider with ChangeNotifier {
         tipoActividad: item.tipo,
         requierePlanAccion: item.reqPlan,
         planAccionObligatorio: false,
+        frecuencia: freq,
+        semanaMes: 1,
+        anchorWeekKey: _currentWeekKey,
         targetPlantIds: [plantId],
         targetUserIds: (targetUserId != null && targetUserId != 'ALL') ? [targetUserId] : null,
         skipRefresh: true,
@@ -2539,6 +2603,8 @@ class StandardWorkProvider with ChangeNotifier {
     bool planAccionObligatorio = false,
     String instrucciones = '',
     String criteriosCumplimiento = '',
+    String frecuencia = 'semanal',
+    int semanaMes = 1,
   }) async {
     if (_currentUser == null || !_currentUser!.isPlantAdmin) return;
 
@@ -2571,6 +2637,9 @@ class StandardWorkProvider with ChangeNotifier {
       planAccionObligatorio: planAccionObligatorio,
       instrucciones: instrucciones,
       criteriosCumplimiento: criteriosCumplimiento,
+      frecuencia: frecuencia,
+      semanaMes: semanaMes,
+      anchorWeekKey: _currentWeekKey,
     );
 
     final actId = await _db.insertActivity(act);
@@ -4194,6 +4263,8 @@ class StandardWorkProvider with ChangeNotifier {
     String? targetPlantId,
     String? targetUserId,
     List<ActivitySubtaskModel>? subtasks,
+    String? frecuencia,
+    int? semanaMes,
   }) async {
     final existing = _instances.where((i) => i.activityId == activityId).toList();
     final subCount = subtasks != null ? subtasks.length : (existing.isNotEmpty ? existing.first.subtasksTotal : 0);
@@ -4238,6 +4309,8 @@ class StandardWorkProvider with ChangeNotifier {
           requierePlanAccion: requierePlanAccion,
           planAccionObligatorio: planAccionObligatorio,
           criteriosCumplimiento: criteriosCumplimiento ?? actModel.criteriosCumplimiento,
+          frecuencia: frecuencia ?? actModel.frecuencia,
+          semanaMes: semanaMes ?? actModel.semanaMes,
           plantId: targetPlantId ?? actModel.plantId,
           userId: targetUserId ?? actModel.userId,
         )));

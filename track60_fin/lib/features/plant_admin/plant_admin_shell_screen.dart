@@ -1849,6 +1849,8 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
     final stepCtrl = TextEditingController();
     String priority = ['Alta', 'Media', 'Baja'].contains(act.prioridad) ? act.prioridad : 'Alta';
     bool isFixed = act.fija;
+    String frecuencia = act.frecuencia;
+    int semanaMes = act.semanaMes;
     bool reqPlan = act.requierePlanAccion || act.planAccionObligatorio;
     bool planMandatory = act.planAccionObligatorio;
     final selectedDays = act.dias
@@ -1920,6 +1922,20 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                     onChanged: (v) {
                       if (v != null) setDlgState(() => priority = v);
                     },
+                  ),
+                  const SizedBox(height: 12),
+                  FrequencySelectorBlock(
+                    frequency: frecuencia,
+                    weekOfMonth: semanaMes,
+                    onFrequencyChanged: (val) => setDlgState(() {
+                      frecuencia = val;
+                      if (val == 'diaria') {
+                        selectedDays
+                          ..clear()
+                          ..addAll([1, 2, 3, 4, 5]);
+                      }
+                    }),
+                    onWeekOfMonthChanged: (w) => setDlgState(() => semanaMes = w),
                   ),
                   const SizedBox(height: 12),
                   const Text('Días que aplica', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Color(0xFF0F172A))),
@@ -2050,6 +2066,8 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                         criteriosCumplimiento: act.criteriosCumplimiento,
                         days: selectedDays.toList()..sort(),
                         subtasks: editableSubs,
+                        frecuencia: frecuencia,
+                        semanaMes: semanaMes,
                       );
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (context.mounted) {
@@ -2248,6 +2266,7 @@ class _PlantAdminCorporateAssignmentTab extends StatelessWidget {
                           children: [
                             _corpChip(act.tipoActividad == 'registro' ? '👥 Reunión' : '⚡ Ejecución', const Color(0xFF002F6C)),
                             _corpChip('📅 ${_formatDaysLabel(act.dias)}', const Color(0xFF475569)),
+                            _corpChip('🔁 ${formatFrequencyLabel(act.frecuencia, act.semanaMes)}', const Color(0xFF002F6C)),
                             _corpChip(
                               act.fija ? '🔒 Fija' : '🔄 Flexible',
                               act.fija ? const Color(0xFF475569) : const Color(0xFF0284C7),
@@ -2343,6 +2362,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   final _horaFinCtrl = TextEditingController(text: '08:00');
   bool _sugerirHorario = true;
   bool _fija = false;
+  String _frecuencia = 'semanal';
+  int _semanaMes = 1;
   String _tipoActividad = 'ejecucion'; // 'ejecucion' o 'registro'
   bool _requierePlanAccion = false;
   bool _planAccionObligatorio = false;
@@ -2628,6 +2649,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
         targetPlantId: provider.currentUser?.plantId,
         targetUserId: _selectedOperatorId ?? 'ALL',
         subtasks: effectiveSubtasks,
+        frecuencia: _frecuencia,
+        semanaMes: _semanaMes,
       );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -2680,6 +2703,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       requierePlanAccion: _requierePlanAccion || _planAccionObligatorio,
       planAccionObligatorio: _planAccionObligatorio,
       criteriosCumplimiento: planCriteria,
+      frecuencia: _frecuencia,
+      semanaMes: _semanaMes,
     );
 
     if (mounted) {
@@ -2712,6 +2737,11 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       _fija = editingActivity.fija;
       _prioridad = editingActivity.prioridad.isEmpty ? 'Alta' : editingActivity.prioridad;
       _tipoActividad = editingActivity.tipoActividad;
+      final actDef = prov.activities.where((a) => a.id == editingActivity.activityId).firstOrNull;
+      if (actDef != null) {
+        _frecuencia = actDef.frecuencia;
+        _semanaMes = actDef.semanaMes;
+      }
       _requierePlanAccion = editingActivity.requierePlanAccion || editingActivity.planAccionObligatorio;
       _planAccionObligatorio = editingActivity.planAccionObligatorio;
       _selectedOperatorId = editingActivity.userId;
@@ -3057,6 +3087,20 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                 ),
                               );
                             },
+                          ),
+                          const SizedBox(height: 12),
+                          FrequencySelectorBlock(
+                            frequency: _frecuencia,
+                            weekOfMonth: _semanaMes,
+                            onFrequencyChanged: (val) => setSheetState(() {
+                              _frecuencia = val;
+                              if (val == 'diaria') {
+                                _selectedDays
+                                  ..clear()
+                                  ..addAll([1, 2, 3, 4, 5]);
+                              }
+                            }),
+                            onWeekOfMonthChanged: (w) => setSheetState(() => _semanaMes = w),
                           ),
                           const SizedBox(height: 12),
                           const Text('Días que aplica', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),

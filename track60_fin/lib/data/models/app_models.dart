@@ -178,6 +178,9 @@ class ActivityModel {
   final bool planAccionObligatorio;
   final String instrucciones;
   final String criteriosCumplimiento;
+  final String frecuencia; // 'diaria', 'semanal', 'quincenal', 'mensual', 'unica'
+  final int semanaMes; // 1..4 para mensual
+  final String anchorWeekKey;
 
   const ActivityModel({
     this.id,
@@ -201,6 +204,9 @@ class ActivityModel {
     this.planAccionObligatorio = false,
     this.instrucciones = '',
     this.criteriosCumplimiento = '',
+    this.frecuencia = 'semanal',
+    this.semanaMes = 1,
+    this.anchorWeekKey = '',
   });
 
   bool get esRegistro => tipoActividad == 'registro';
@@ -234,6 +240,9 @@ class ActivityModel {
       'planAccionObligatorio': planAccionObligatorio ? 1 : 0,
       'instrucciones': instrucciones,
       'criteriosCumplimiento': criteriosCumplimiento,
+      'frecuencia': frecuencia,
+      'semanaMes': semanaMes,
+      'anchorWeekKey': anchorWeekKey,
     };
   }
 
@@ -260,6 +269,9 @@ class ActivityModel {
       planAccionObligatorio: (map['planAccionObligatorio'] == 1 || map['planAccionObligatorio'] == true),
       instrucciones: map['instrucciones']?.toString() ?? '',
       criteriosCumplimiento: map['criteriosCumplimiento']?.toString() ?? '',
+      frecuencia: map['frecuencia']?.toString() ?? 'semanal',
+      semanaMes: (map['semanaMes'] as num?)?.toInt() ?? 1,
+      anchorWeekKey: map['anchorWeekKey']?.toString() ?? '',
     );
   }
 
@@ -285,6 +297,9 @@ class ActivityModel {
     bool? planAccionObligatorio,
     String? instrucciones,
     String? criteriosCumplimiento,
+    String? frecuencia,
+    int? semanaMes,
+    String? anchorWeekKey,
   }) {
     return ActivityModel(
       id: id ?? this.id,
@@ -308,6 +323,9 @@ class ActivityModel {
       planAccionObligatorio: planAccionObligatorio ?? this.planAccionObligatorio,
       instrucciones: instrucciones ?? this.instrucciones,
       criteriosCumplimiento: criteriosCumplimiento ?? this.criteriosCumplimiento,
+      frecuencia: frecuencia ?? this.frecuencia,
+      semanaMes: semanaMes ?? this.semanaMes,
+      anchorWeekKey: anchorWeekKey ?? this.anchorWeekKey,
     );
   }
 }

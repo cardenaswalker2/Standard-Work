@@ -55,6 +55,14 @@ public class ActivityDocument {
     private boolean planAccionObligatorio;
     private String instrucciones;
     private String criteriosCumplimiento;
+
+    @Builder.Default
+    private String frecuencia = "semanal"; // diaria, semanal, quincenal, mensual, unica
+
+    @Builder.Default
+    private int semanaMes = 1; // 1..4 para mensual
+
+    private String anchorWeekKey;
     private String createdBy;
 
     @CreatedDate
