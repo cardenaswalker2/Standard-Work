@@ -172,6 +172,7 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                             tooltip: 'Cerrar Sesión',
                             icon: const Icon(Icons.logout_rounded, size: 18, color: _muted),
                             onPressed: () {
+                              ScaffoldMessenger.of(context).clearSnackBars();
                               provider.logout();
                               Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
                             },
@@ -292,6 +293,7 @@ class _SuperAdminShellScreenState extends State<SuperAdminShellScreen> {
                                   tooltip: 'Cerrar Sesión',
                                   icon: Icons.logout_rounded,
                                   onPressed: () {
+                                    ScaffoldMessenger.of(context).clearSnackBars();
                                     provider.logout();
                                     Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
                                   },

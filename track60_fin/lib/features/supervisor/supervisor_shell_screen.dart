@@ -913,6 +913,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
               tooltip: 'Cerrar Sesión',
               icon: Icons.logout_rounded,
               onPressed: () {
+                ScaffoldMessenger.of(context).clearSnackBars();
                 provider.logout();
                 Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
               },
@@ -929,6 +930,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                 } else if (val == 'help') {
                   HelpGuideModal.show(context);
                 } else if (val == 'logout') {
+                  ScaffoldMessenger.of(context).clearSnackBars();
                   provider.logout();
                   Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
                 }
@@ -1382,34 +1384,40 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
 
   Future<void> _executeSupervisorActivity(BuildContext context, StandardWorkProvider provider, ActivityInstance inst) async {
     if (_isSupFutureDay(inst.day) && !inst.done) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF475569),
-          content: Text('Disponible el día ${_kSupDayNames[inst.day] ?? "programado"}. Aún no está habilitada para cierre.'),
-          action: !inst.fija
-              ? SnackBarAction(
-                  label: 'Mover de día',
-                  textColor: const Color(0xFFFDE047),
-                  onPressed: () => _openSupReprogramming(context, inst),
-                )
-              : null,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(milliseconds: 2200),
+            backgroundColor: const Color(0xFF475569),
+            content: Text('Disponible el día ${_kSupDayNames[inst.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+            action: !inst.fija
+                ? SnackBarAction(
+                    label: 'Mover de día',
+                    textColor: const Color(0xFFFDE047),
+                    onPressed: () => _openSupReprogramming(context, inst),
+                  )
+                : null,
+          ),
+        );
       return;
     }
     final isPastDay = _isSupPastDay(inst.day);
     if (isPastDay && !inst.done && !inst.fija) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF475569),
-          content: Text('Esta actividad del ${_kSupDayNames[inst.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
-          action: SnackBarAction(
-            label: 'Mover de día',
-            textColor: const Color(0xFFFDE047),
-            onPressed: () => _openSupReprogramming(context, inst),
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(milliseconds: 2200),
+            backgroundColor: const Color(0xFF475569),
+            content: Text('Esta actividad del ${_kSupDayNames[inst.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
+            action: SnackBarAction(
+              label: 'Mover de día',
+              textColor: const Color(0xFFFDE047),
+              onPressed: () => _openSupReprogramming(context, inst),
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
     if (inst.tipoActividad == 'registro') {

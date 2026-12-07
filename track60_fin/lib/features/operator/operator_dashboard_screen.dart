@@ -144,34 +144,40 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
 
   Future<void> _handleCompleteActivity(BuildContext context, ActivityInstance item) async {
     if (_isFutureDay(item.day) && !item.done) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF475569),
-          content: Text('Disponible el día ${_kOpDayNames[item.day] ?? "programado"}. Aún no está habilitada para cierre.'),
-          action: !item.fija
-              ? SnackBarAction(
-                  label: 'Mover de día',
-                  textColor: const Color(0xFFFDE047),
-                  onPressed: () => _openReprogramming(context, item),
-                )
-              : null,
-        ),
-      );
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(milliseconds: 2200),
+            backgroundColor: const Color(0xFF475569),
+            content: Text('Disponible el día ${_kOpDayNames[item.day] ?? "programado"}. Aún no está habilitada para cierre.'),
+            action: !item.fija
+                ? SnackBarAction(
+                    label: 'Mover de día',
+                    textColor: const Color(0xFFFDE047),
+                    onPressed: () => _openReprogramming(context, item),
+                  )
+                : null,
+          ),
+        );
       return;
     }
     final isPastDay = _isPastDay(item.day);
     if (isPastDay && !item.done && !item.fija) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          backgroundColor: const Color(0xFF475569),
-          content: Text('Esta actividad del ${_kOpDayNames[item.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
-          action: SnackBarAction(
-            label: 'Mover de día',
-            textColor: const Color(0xFFFDE047),
-            onPressed: () => _openReprogramming(context, item),
+      ScaffoldMessenger.of(context)
+        ..clearSnackBars()
+        ..showSnackBar(
+          SnackBar(
+            duration: const Duration(milliseconds: 2200),
+            backgroundColor: const Color(0xFF475569),
+            content: Text('Esta actividad del ${_kOpDayNames[item.day] ?? "día anterior"} no es fija. Muévela a hoy o a otro día para completarla.'),
+            action: SnackBarAction(
+              label: 'Mover de día',
+              textColor: const Color(0xFFFDE047),
+              onPressed: () => _openReprogramming(context, item),
+            ),
           ),
-        ),
-      );
+        );
       return;
     }
     if (item.tipoActividad == 'registro') {
@@ -407,6 +413,7 @@ class _OperatorDashboardScreenState extends State<OperatorDashboardScreen> {
             tooltip: 'Cerrar Sesión',
             icon: Icons.logout_rounded,
             onPressed: () {
+              ScaffoldMessenger.of(context).clearSnackBars();
               provider.logout();
               Navigator.pushReplacement(context, MaterialPageRoute(builder: (_) => const LoginScreen()));
             },
