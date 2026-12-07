@@ -4554,6 +4554,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
   final _descCtrl = TextEditingController();
   final _horaIniCtrl = TextEditingController(text: '08:00');
   final _horaFinCtrl = TextEditingController(text: '09:00');
+  bool _sugerirHorario = true;
 
   String _area = 'Todas las Áreas';
   String _categoria = 'General';
@@ -4586,8 +4587,9 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
     if (e != null) {
       _nombreCtrl.text = e.nombre;
       _descCtrl.text = e.descripcion;
-      _horaIniCtrl.text = e.timeStart;
-      _horaFinCtrl.text = e.timeEnd;
+      _sugerirHorario = e.timeStart.trim().isNotEmpty && e.timeStart != 'Sin hora' && e.timeStart != '--:--';
+      _horaIniCtrl.text = _sugerirHorario ? e.timeStart : '08:00';
+      _horaFinCtrl.text = (_sugerirHorario && e.timeEnd.trim().isNotEmpty) ? e.timeEnd : '09:00';
       _area = e.area.isEmpty ? 'Todas las Áreas' : e.area;
       _categoria = e.category.isEmpty ? 'General' : e.category;
       _prioridad = e.prioridad.isEmpty ? 'Alta' : e.prioridad;
@@ -4882,8 +4884,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
           descripcion: fullDesc,
           area: _area,
           category: _categoria,
-          timeStart: _horaIniCtrl.text.trim(),
-          timeEnd: _horaFinCtrl.text.trim(),
+          timeStart: _sugerirHorario ? _horaIniCtrl.text.trim() : 'Sin hora',
+          timeEnd: _sugerirHorario ? _horaFinCtrl.text.trim() : '--:--',
           fija: _fija,
           prioridad: _prioridad,
           tipoActividad: _tipoActividad,
@@ -4912,8 +4914,8 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
         descripcion: fullDesc,
         area: _area,
         category: _categoria,
-        timeStart: _horaIniCtrl.text.trim(),
-        timeEnd: _horaFinCtrl.text.trim(),
+        timeStart: _sugerirHorario ? _horaIniCtrl.text.trim() : 'Sin hora',
+        timeEnd: _sugerirHorario ? _horaFinCtrl.text.trim() : '--:--',
         fija: _fija,
         dias: sortedDays,
         prioridad: _prioridad,
@@ -5267,7 +5269,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                 ..._buildAccordionStep(
                   stepIndex: 1,
                   title: '2. Horario y Plan',
-                  summary: '${_horaIniCtrl.text}-${_horaFinCtrl.text} · ${_selectedDays.length} día(s) · $_prioridad',
+                  summary: '${_sugerirHorario ? "${_horaIniCtrl.text}-${_horaFinCtrl.text}" : "Sin hora sugerida"} · ${_selectedDays.length} día(s) · $_prioridad',
                   isCompleted: _wizardStep > 1 && _selectedDays.isNotEmpty,
                   children: [
                   // PASO 2: ÁREA, CATEGORÍA, CRITICIDAD, HORARIO, DÍAS Y PLAN DE ACCIÓN
@@ -5366,10 +5368,24 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       _buildPriorityChoice('Baja', const Color(0xFF007AFF)),
                     ],
                   ),
-                  const SizedBox(height: 14),
-
-                  Row(
-                    children: [
+                  const SizedBox(height: 12),
+                  SwitchListTile.adaptive(
+                    dense: true,
+                    contentPadding: EdgeInsets.zero,
+                    title: const Text('Sugerir horario (opcional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                    subtitle: Text(
+                      _sugerirHorario
+                          ? 'El responsable podrá ajustarlo si lo necesita'
+                          : 'Sin hora sugerida · El equipo define su horario',
+                      style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                    ),
+                    value: _sugerirHorario,
+                    onChanged: (v) => setState(() => _sugerirHorario = v),
+                  ),
+                  if (_sugerirHorario) ...[
+                    const SizedBox(height: 6),
+                    Row(
+                      children: [
                       Expanded(
                         child: TextField(
                           controller: _horaIniCtrl,
@@ -5425,6 +5441,7 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                       ),
                     ],
                   ),
+                  ],
                   const SizedBox(height: 10),
                   // CALENDARIO / HORARIO RÁPIDO DEL DÍA DENTRO DE HORARIO
                   Builder(

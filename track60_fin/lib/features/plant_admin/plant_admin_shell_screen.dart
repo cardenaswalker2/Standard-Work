@@ -2339,6 +2339,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
   final _catCtrl = TextEditingController(text: 'Operación Estándar');
   final _horaIniCtrl = TextEditingController(text: '07:00');
   final _horaFinCtrl = TextEditingController(text: '08:00');
+  bool _sugerirHorario = true;
   bool _fija = false;
   String _tipoActividad = 'ejecucion'; // 'ejecucion' o 'registro'
   bool _requierePlanAccion = false;
@@ -2515,8 +2516,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                     prioridad: prioridad,
                     justificacion: justCtrl.text.trim(),
                     dias: _selectedDays.join(','),
-                    timeStart: _horaIniCtrl.text.trim(),
-                    timeEnd: _horaFinCtrl.text.trim(),
+                    timeStart: _sugerirHorario ? _horaIniCtrl.text.trim() : 'Sin hora',
+                    timeEnd: _sugerirHorario ? _horaFinCtrl.text.trim() : '--:--',
                   );
                   if (ctx.mounted) Navigator.pop(ctx);
                   if (context.mounted) {
@@ -2581,8 +2582,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
         descripcion: _descCtrl.text.trim(),
         area: _areaCtrl.text.trim(),
         category: _catCtrl.text.trim(),
-        timeStart: _horaIniCtrl.text.trim(),
-        timeEnd: _horaFinCtrl.text.trim(),
+        timeStart: _sugerirHorario ? _horaIniCtrl.text.trim() : 'Sin hora',
+        timeEnd: _sugerirHorario ? _horaFinCtrl.text.trim() : '--:--',
         fija: _fija,
         prioridad: _prioridad,
         tipoActividad: _tipoActividad,
@@ -2636,8 +2637,8 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       descripcion: _descCtrl.text.trim(),
       area: _areaCtrl.text.trim(),
       category: _catCtrl.text.trim(),
-      timeStart: _horaIniCtrl.text.trim(),
-      timeEnd: _horaFinCtrl.text.trim(),
+      timeStart: _sugerirHorario ? _horaIniCtrl.text.trim() : 'Sin hora',
+      timeEnd: _sugerirHorario ? _horaFinCtrl.text.trim() : '--:--',
       fija: _fija,
       dias: (_selectedDays.toList()..sort()).join(','),
       subtasks: effectiveSubtasks,
@@ -2671,8 +2672,9 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
       _descCtrl.text = editingActivity.descripcion;
       _areaCtrl.text = editingActivity.area;
       _catCtrl.text = editingActivity.category;
-      _horaIniCtrl.text = editingActivity.timeStart;
-      _horaFinCtrl.text = editingActivity.timeEnd;
+      _sugerirHorario = editingActivity.timeStart.trim().isNotEmpty && editingActivity.timeStart != 'Sin hora' && editingActivity.timeStart != '--:--';
+      _horaIniCtrl.text = _sugerirHorario ? editingActivity.timeStart : '07:00';
+      _horaFinCtrl.text = (_sugerirHorario && editingActivity.timeEnd.trim().isNotEmpty) ? editingActivity.timeEnd : '08:00';
       _fija = editingActivity.fija;
       _prioridad = editingActivity.prioridad.isEmpty ? 'Alta' : editingActivity.prioridad;
       _tipoActividad = editingActivity.tipoActividad;
@@ -2888,7 +2890,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                           stepIndex: 1,
                           setSheetState: setSheetState,
                           title: '2. Horario y Plan',
-                          summary: '${_horaIniCtrl.text}-${_horaFinCtrl.text} · ${_selectedDays.length} día(s) · $_prioridad',
+                          summary: '${_sugerirHorario ? "${_horaIniCtrl.text}-${_horaFinCtrl.text}" : "Sin hora sugerida"} · ${_selectedDays.length} día(s) · $_prioridad',
                           isCompleted: _wizardStep > 1 && _selectedDays.isNotEmpty,
                           children: [
                           TextField(
@@ -2900,9 +2902,24 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                             controller: _catCtrl,
                             decoration: InputDecoration(labelText: 'Categoría', border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)), filled: true, fillColor: Colors.white),
                           ),
-                          const SizedBox(height: 12),
-                          Row(
-                            children: [
+                          const SizedBox(height: 10),
+                          SwitchListTile.adaptive(
+                            dense: true,
+                            contentPadding: EdgeInsets.zero,
+                            title: const Text('Sugerir horario (opcional)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                            subtitle: Text(
+                              _sugerirHorario
+                                  ? 'El responsable podrá ajustarlo si lo necesita'
+                                  : 'Sin hora sugerida · El equipo define su horario',
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                            ),
+                            value: _sugerirHorario,
+                            onChanged: (v) => setSheetState(() => _sugerirHorario = v),
+                          ),
+                          if (_sugerirHorario) ...[
+                            const SizedBox(height: 6),
+                            Row(
+                              children: [
                               Expanded(
                                 child: TextField(
                                   controller: _horaIniCtrl,
@@ -2936,6 +2953,7 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                               ),
                             ],
                           ),
+                          ],
                           const SizedBox(height: 10),
                           Builder(
                             builder: (ctx) {
@@ -3958,12 +3976,14 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                             context: context,
                                             builder: (_) => ReprogrammingDialog(
                                               instance: inst,
-                                              onConfirm: (toDay, motivo) async {
+                                              onConfirm: (toDay, motivo, timeStart, timeEnd) async {
                                                 final pvd = Provider.of<StandardWorkProvider>(context, listen: false);
                                                 final ok = await pvd.requestReprogramming(
                                                   instanceId: inst.id!,
                                                   toDay: toDay,
                                                   motivo: motivo,
+                                                  timeStart: timeStart,
+                                                  timeEnd: timeEnd,
                                                 );
                                                 if (context.mounted) {
                                                   ScaffoldMessenger.of(context).showSnackBar(

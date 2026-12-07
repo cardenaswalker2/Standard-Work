@@ -2463,6 +2463,8 @@ class StandardWorkProvider with ChangeNotifier {
     required int instanceId,
     required int toDay,
     required String motivo,
+    String? timeStart,
+    String? timeEnd,
   }) async {
     if (_currentUser == null) return false;
     final instance = _instances.firstWhere((i) => i.id == instanceId);
@@ -2472,7 +2474,16 @@ class StandardWorkProvider with ChangeNotifier {
       return false;
     }
 
-    await _db.updateInstanceDay(instanceId, toDay, motivo);
+    final newStart = (timeStart != null && timeStart.trim().isNotEmpty) ? timeStart.trim() : instance.timeStart;
+    final newEnd = (timeEnd != null && timeEnd.trim().isNotEmpty) ? timeEnd.trim() : instance.timeEnd;
+
+    await _db.updateInstanceDay(
+      instanceId,
+      toDay,
+      motivo,
+      timeStart: newStart,
+      timeEnd: newEnd,
+    );
 
     try {
       final rId = _remoteInstanceIds[instanceId];
@@ -2480,6 +2491,9 @@ class StandardWorkProvider with ChangeNotifier {
         await ApiClient.instance.put('/activities/instances/$rId', {
           'day': toDay,
           'orig': instance.orig ?? instance.day,
+          'timeStart': newStart,
+          'timeEnd': newEnd,
+          'fija': instance.fija,
           'userId': instance.userId,
           'plantId': instance.plantId,
           'done': instance.done,
@@ -2500,12 +2514,39 @@ class StandardWorkProvider with ChangeNotifier {
       action: 'SOLICITUD_REPROGRAMACION',
       entity: 'INSTANCE',
       entityId: instanceId,
-      details: 'Reprogramada de día ${instance.day} a día $toDay. Motivo: $motivo',
+      details: 'Reprogramada de día ${instance.day} a día $toDay ($newStart-$newEnd). Motivo: $motivo',
       timestamp: DateTime.now(),
     ));
 
     await refreshData();
     return true;
+  }
+
+  /// Permite que cualquier colaborador defina o ajuste el horario de su actividad asignada
+  Future<void> updateInstanceSchedule({
+    required int instanceId,
+    required String timeStart,
+    required String timeEnd,
+  }) async {
+    final idx = _instances.indexWhere((i) => i.id == instanceId);
+    if (idx == -1) return;
+    final inst = _instances[idx];
+    final updated = inst.copyWith(timeStart: timeStart.trim(), timeEnd: timeEnd.trim());
+    await _db.updateInstance(updated);
+
+    try {
+      final rId = _remoteInstanceIds[instanceId];
+      if (rId != null && await _hasCloudToken()) {
+        await ApiClient.instance.put(
+          '/activities/instances/$rId',
+          _instanceToCloudMap(updated, remoteActivityId: _remoteActivityIds[inst.activityId]),
+        );
+      }
+    } catch (e) {
+      debugPrint('Error actualizando horario instancia cloud: $e');
+    }
+
+    await refreshData();
   }
 
   /// Completa una actividad validando evidencias y plan de acción obligatorio previo al cierre

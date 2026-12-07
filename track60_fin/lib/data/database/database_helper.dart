@@ -1143,7 +1143,13 @@ class DatabaseHelper {
     );
   }
 
-  Future<void> updateInstanceDay(int id, int newDay, String motivo) async {
+  Future<void> updateInstanceDay(
+    int id,
+    int newDay,
+    String motivo, {
+    String? timeStart,
+    String? timeEnd,
+  }) async {
     if (kIsWeb) {
       await _ensureWebInitialized();
       final idx = _webInstances.indexWhere((i) => i.id == id);
@@ -1152,19 +1158,24 @@ class DatabaseHelper {
           day: newDay,
           state: 'Reprogramada',
           motivoNoRealizada: motivo,
+          timeStart: timeStart ?? _webInstances[idx].timeStart,
+          timeEnd: timeEnd ?? _webInstances[idx].timeEnd,
         );
         await _persistWebState();
       }
       return;
     }
     final db = await database;
+    final values = <String, Object?>{
+      'day': newDay,
+      'state': 'Reprogramada',
+      'motivoNoRealizada': motivo,
+    };
+    if (timeStart != null) values['timeStart'] = timeStart;
+    if (timeEnd != null) values['timeEnd'] = timeEnd;
     await db.update(
       'instances',
-      {
-        'day': newDay,
-        'state': 'Reprogramada',
-        'motivoNoRealizada': motivo,
-      },
+      values,
       where: 'id = ?',
       whereArgs: [id],
     );

@@ -410,3 +410,137 @@ class _ActionPlanDialogState extends State<ActionPlanDialog> {
     );
   }
 }
+
+/// Historial de todos los planes de acción asociados a una actividad, ubicado debajo de Pasos y Compromisos.
+class ActivityPlansHistorySection extends StatelessWidget {
+  final ActivityInstance instance;
+  final bool isReadOnly;
+  final VoidCallback? onChanged;
+
+  const ActivityPlansHistorySection({
+    super.key,
+    required this.instance,
+    this.isReadOnly = false,
+    this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final provider = Provider.of<StandardWorkProvider>(context);
+    final plans = provider.proPlans.where((p) {
+      return p.activityInstanceId == instance.id ||
+          (p.activityId != null && p.activityId == instance.activityId);
+    }).toList();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            Text(
+              'Historial de Planes (${plans.length})',
+              style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A)),
+            ),
+            if (instance.planAccionObligatorio)
+              const Text(
+                '* Al menos 1 cumplido',
+                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11),
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (plans.isEmpty)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: const Row(
+              children: [
+                Icon(Icons.pending_actions_rounded, size: 18, color: Color(0xFF64748B)),
+                SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    'Ningún plan registrado aún. Toca "Plan de Acción" para agregar uno o varios.',
+                    style: TextStyle(fontSize: 11.5, color: Color(0xFF64748B)),
+                  ),
+                ),
+              ],
+            ),
+          )
+        else
+          ...plans.map((plan) {
+            final isDone = plan.estado == 'Cumplido' || plan.porcentajeAvance >= 1.0;
+            final isInProgress = !isDone && (plan.estado == 'En Proceso' || plan.porcentajeAvance > 0);
+            final bg = isDone
+                ? const Color(0xFFF0FDF4)
+                : (isInProgress ? const Color(0xFFFFFBEB) : const Color(0xFFFEF2F2));
+            final border = isDone
+                ? const Color(0xFFBBF7D0)
+                : (isInProgress ? const Color(0xFFFDE68A) : const Color(0xFFFECACA));
+            final accent = isDone
+                ? const Color(0xFF16A34A)
+                : (isInProgress ? const Color(0xFFD97706) : const Color(0xFFDC2626));
+
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: isReadOnly
+                    ? null
+                    : () async {
+                        final ok = await ActionPlanDialog.show(
+                          context: context,
+                          instance: instance,
+                          existingPlan: plan,
+                        );
+                        if (ok == true) onChanged?.call();
+                      },
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: bg,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: border),
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(
+                        isDone ? Icons.check_circle_rounded : Icons.pending_actions_rounded,
+                        color: accent,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              plan.plan,
+                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.bold, color: accent),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              'Estado: ${plan.estado} · ${(plan.porcentajeAvance * 100).toInt()}% · Resp: ${plan.responsable}',
+                              style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (!isReadOnly)
+                        const Icon(Icons.chevron_right_rounded, size: 18, color: Color(0xFF94A3B8)),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }),
+      ],
+    );
+  }
+}

@@ -5,6 +5,7 @@ import '../../data/models/app_models.dart';
 import '../../data/services/standard_work_provider.dart';
 import 'action_plan_dialog.dart';
 import 'activity_subtasks_modal.dart';
+import 'reprogramming_dialog.dart';
 
 /// Helper para pre-configurar campos de Reunión / Registro en `criteriosCumplimiento`
 /// sin interferir con la guía de Plan de Acción.
@@ -222,9 +223,11 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+    final provider = Provider.of<StandardWorkProvider>(context);
     final inst = widget.instance;
-    final hasPlan = provider.proPlans.any((p) => p.activityId == inst.activityId);
+    final relatedPlans = provider.proPlans.where((p) {
+      return p.activityInstanceId == inst.id || (p.activityId != null && p.activityId == inst.activityId);
+    }).toList();
 
     return Container(
       decoration: const BoxDecoration(
@@ -279,11 +282,30 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Color(0xFF002F6C)),
                       ),
-                      Text(
-                        '${inst.timeStart} - ${inst.timeEnd} · Área: ${inst.area}',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                      InkWell(
+                        onTap: widget.isReadOnly
+                            ? null
+                            : () async {
+                                final ok = await showScheduleAdjustDialog(context, inst);
+                                if (ok && mounted) setState(() {});
+                              },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '${(inst.timeStart.isEmpty || inst.timeStart == "Sin hora" || inst.timeStart == "--:--") ? "Sin hora" : "${inst.timeStart} - ${inst.timeEnd}"} · Área: ${inst.area}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              ),
+                            ),
+                            if (!widget.isReadOnly) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.edit_rounded, size: 13, color: Color(0xFF007AFF)),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
                   ),
@@ -324,44 +346,55 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildSectionTitle('1. Datos Generales de la Reunión'),
-                    const SizedBox(height: 8),
-                    TextFormField(
-                      controller: _tituloCtrl,
-                      readOnly: widget.isReadOnly,
-                      decoration: _inputDecoration('Título del registro o reunión *', Icons.title_rounded),
-                      validator: (v) => (v == null || v.trim().isEmpty) ? 'Requerido' : null,
-                    ),
-                    const SizedBox(height: 10),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _fechaCtrl,
-                            readOnly: widget.isReadOnly,
-                            decoration: _inputDecoration('Fecha (YYYY-MM-DD)', Icons.calendar_today_rounded),
-                          ),
+                    if (inst.descripcion.trim().isNotEmpty) ...[
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(14),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(color: Colors.grey.shade200),
                         ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: TextFormField(
-                            controller: _participantesCtrl,
-                            readOnly: widget.isReadOnly,
-                            decoration: _inputDecoration('Participantes / Asistentes', Icons.group_rounded),
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Objetivo / Instrucciones de la Sesión:',
+                              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 12, color: Color(0xFF0F172A)),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(inst.descripcion, style: const TextStyle(fontSize: 13, color: Color(0xFF334155))),
+                          ],
                         ),
-                      ],
-                    ),
-                    const SizedBox(height: 10),
-                    TextFormField(
-                      controller: _descCtrl,
-                      readOnly: widget.isReadOnly,
-                      maxLines: 2,
-                      decoration: _inputDecoration('Objetivo o descripción de la sesión', Icons.description_rounded),
-                    ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
 
-                    const SizedBox(height: 16),
-                    _buildSectionTitle('2. Observaciones y Novedades del Proceso'),
+                    if (widget.isReadOnly) ...[
+                      Container(
+                        margin: const EdgeInsets.only(bottom: 14),
+                        padding: const EdgeInsets.all(11),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFFFBEB),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFFCD34D)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(Icons.lock_clock_rounded, color: Color(0xFFB45309), size: 18),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Día anterior finalizado · Solo inspección. No se permiten ediciones en días pasados.',
+                                style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF92400E)),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+
+                    _buildSectionTitle('1. Comentario u Observación de la Reunión:'),
                     const SizedBox(height: 8),
                     TextFormField(
                       controller: _observacionesCtrl,
@@ -373,10 +406,10 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                     if (!widget.isReadOnly) ...[
                       const SizedBox(height: 16),
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(14),
                         decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(14),
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(16),
                           border: Border.all(color: const Color(0xFFE2E8F0)),
                         ),
                         child: Column(
@@ -384,59 +417,70 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                           children: [
                             const Text(
                               'Pasos y Compromisos de la Actividad',
-                              style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                             ),
                             const SizedBox(height: 8),
                             Row(
                               children: [
                                 if (inst.subtasksTotal > 0) ...[
                                   Expanded(
-                                    child: ElevatedButton.icon(
-                                      onPressed: () {
-                                        showModalBottomSheet(
-                                          context: context,
-                                          isScrollControlled: true,
-                                          backgroundColor: Colors.transparent,
-                                          builder: (_) => ActivitySubtasksModal(
-                                            instance: inst,
-                                            onComplete: (data) async {
-                                              for (final entry in data.entries) {
-                                                await provider.reportSubtaskExecution(
-                                                  instanceId: inst.id!,
-                                                  subtaskId: entry.key,
-                                                  photoPath: entry.value['photo'] as String?,
-                                                  comment: entry.value['comment'] as String?,
-                                                  measuredValue: entry.value['measurement'] as double?,
-                                                );
-                                              }
-                                              if (mounted) setState(() {});
-                                            },
-                                          ),
-                                        );
-                                      },
-                                      icon: const Icon(Icons.checklist_rounded, size: 16),
-                                      label: Text('Subtareas (${inst.subtasksReported}/${inst.subtasksTotal})', style: const TextStyle(fontSize: 12)),
-                                      style: ElevatedButton.styleFrom(
-                                        backgroundColor: const Color(0xFF007AFF),
-                                        foregroundColor: Colors.white,
-                                        elevation: 0,
-                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                    child: SizedBox(
+                                      height: 46,
+                                      child: ElevatedButton.icon(
+                                        onPressed: () {
+                                          showModalBottomSheet(
+                                            context: context,
+                                            isScrollControlled: true,
+                                            backgroundColor: Colors.transparent,
+                                            builder: (_) => ActivitySubtasksModal(
+                                              instance: inst,
+                                              onComplete: (data) async {
+                                                for (final entry in data.entries) {
+                                                  await provider.reportSubtaskExecution(
+                                                    instanceId: inst.id!,
+                                                    subtaskId: entry.key,
+                                                    photoPath: entry.value['photo'] as String?,
+                                                    comment: entry.value['comment'] as String?,
+                                                    measuredValue: entry.value['measurement'] as double?,
+                                                  );
+                                                }
+                                                if (mounted) setState(() {});
+                                              },
+                                            ),
+                                          );
+                                        },
+                                        icon: const Icon(Icons.checklist_rounded, size: 18),
+                                        label: Text('Subtareas (${inst.subtasksReported}/${inst.subtasksTotal})', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                                        style: ElevatedButton.styleFrom(
+                                          backgroundColor: const Color(0xFF007AFF),
+                                          foregroundColor: Colors.white,
+                                          elevation: 0,
+                                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                        ),
                                       ),
                                     ),
                                   ),
-                                  const SizedBox(width: 8),
+                                  const SizedBox(width: 10),
                                 ],
                                 Expanded(
-                                  child: OutlinedButton.icon(
-                                    onPressed: () => ActionPlanDialog.show(context: context, instance: inst),
-                                    icon: const Icon(Icons.flag_rounded, size: 16, color: Color(0xFFD97706)),
-                                    label: Text(
-                                      hasPlan ? 'Ver Plan' : 'Plan de Acción',
-                                      style: const TextStyle(fontSize: 12, color: Color(0xFFD97706), fontWeight: FontWeight.w700),
-                                    ),
-                                    style: OutlinedButton.styleFrom(
-                                      side: const BorderSide(color: Color(0xFFF59E0B)),
-                                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                                  child: SizedBox(
+                                    height: 46,
+                                    child: OutlinedButton.icon(
+                                      onPressed: () async {
+                                        final ok = await ActionPlanDialog.show(context: context, instance: inst);
+                                        if (ok == true && mounted) setState(() {});
+                                      },
+                                      icon: const Icon(Icons.add_circle_outline_rounded, size: 18, color: Color(0xFFD97706)),
+                                      label: Text(
+                                        relatedPlans.isEmpty ? 'Plan de Acción' : 'Nuevo Plan (${relatedPlans.length})',
+                                        overflow: TextOverflow.ellipsis,
+                                        style: const TextStyle(fontSize: 12, color: Color(0xFFB45309), fontWeight: FontWeight.bold),
+                                      ),
+                                      style: OutlinedButton.styleFrom(
+                                        backgroundColor: const Color(0xFFFFF7ED),
+                                        side: const BorderSide(color: Color(0xFFF59E0B), width: 1.4),
+                                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -444,6 +488,14 @@ class _MeetingRecordDialogState extends State<MeetingRecordDialog> {
                             ),
                           ],
                         ),
+                      ),
+                    ],
+                    if (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlans.isNotEmpty) ...[
+                      const SizedBox(height: 16),
+                      ActivityPlansHistorySection(
+                        instance: inst,
+                        isReadOnly: widget.isReadOnly,
+                        onChanged: () => setState(() {}),
                       ),
                     ],
                     const SizedBox(height: 16),

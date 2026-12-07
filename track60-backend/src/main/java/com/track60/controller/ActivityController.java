@@ -180,6 +180,9 @@ public class ActivityController {
         int oldDay = existing.getDay();
         existing.setDay(req.getDay());
         existing.setOrig(req.getOrig());
+        if (req.getTimeStart() != null) existing.setTimeStart(req.getTimeStart());
+        if (req.getTimeEnd() != null) existing.setTimeEnd(req.getTimeEnd());
+        existing.setFija(req.isFija());
         existing.setUserId(req.getUserId());
         existing.setPlantId(req.getPlantId());
         existing.setDone(req.isDone());

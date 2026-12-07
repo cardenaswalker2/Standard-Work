@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
+import '../../data/services/standard_work_provider.dart';
 
 class ReprogrammingDialog extends StatefulWidget {
   final ActivityInstance instance;
-  final Function(int toDay, String motivo) onConfirm;
+  final Function(int toDay, String motivo, String timeStart, String timeEnd) onConfirm;
 
   const ReprogrammingDialog({
     super.key,
@@ -17,6 +19,8 @@ class ReprogrammingDialog extends StatefulWidget {
 
 class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
   late int _selectedTargetDay;
+  late String _timeStart;
+  late String _timeEnd;
   final TextEditingController _motivoController = TextEditingController();
   final _formKey = GlobalKey<FormState>();
 
@@ -41,6 +45,35 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
     _selectedTargetDay = validDays.isNotEmpty
         ? validDays.first
         : (widget.instance.day < 6 ? widget.instance.day + 1 : 1);
+    _timeStart = _isValidClock(widget.instance.timeStart) ? widget.instance.timeStart : '08:00';
+    _timeEnd = _isValidClock(widget.instance.timeEnd) ? widget.instance.timeEnd : '09:00';
+  }
+
+  bool _isValidClock(String value) {
+    return RegExp(r'^\d{1,2}:\d{2}$').hasMatch(value.trim());
+  }
+
+  TimeOfDay _parseClock(String value) {
+    final parts = value.split(':');
+    final h = int.tryParse(parts.first) ?? 8;
+    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+  }
+
+  Future<void> _pickTime(bool isStart) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: _parseClock(isStart ? _timeStart : _timeEnd),
+    );
+    if (picked == null) return;
+    final formatted = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+    setState(() {
+      if (isStart) {
+        _timeStart = formatted;
+      } else {
+        _timeEnd = formatted;
+      }
+    });
   }
 
   @override
@@ -149,7 +182,50 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 16),
+              const Text(
+                'Ajustar horario (opcional):',
+                style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _pickTime(true),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Hora Inicio',
+                          labelStyle: const TextStyle(fontSize: 11.5),
+                          prefixIcon: const Icon(Icons.schedule_rounded, size: 18, color: Color(0xFF002F6C)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(_timeStart, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: InkWell(
+                      onTap: () => _pickTime(false),
+                      borderRadius: BorderRadius.circular(10),
+                      child: InputDecorator(
+                        decoration: InputDecoration(
+                          labelText: 'Hora Fin',
+                          labelStyle: const TextStyle(fontSize: 11.5),
+                          prefixIcon: const Icon(Icons.timer_off_outlined, size: 18, color: Color(0xFF002F6C)),
+                          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                        ),
+                        child: Text(_timeEnd, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 16),
               const Text(
                 'Motivo (opcional):',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
@@ -186,7 +262,12 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
           onPressed: () {
             if (_formKey.currentState!.validate()) {
               final motivo = _motivoController.text.trim();
-              widget.onConfirm(_selectedTargetDay, motivo.isEmpty ? 'Reprogramada dentro de la semana' : motivo);
+              widget.onConfirm(
+                _selectedTargetDay,
+                motivo.isEmpty ? 'Reprogramada dentro de la semana' : motivo,
+                _timeStart,
+                _timeEnd,
+              );
               Navigator.pop(context);
             }
           },
@@ -200,5 +281,111 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
       ],
     );
   }
+}
+
+/// Permite que cualquier usuario (Operador, Supervisor, Admin) defina o ajuste el horario de una actividad.
+Future<bool> showScheduleAdjustDialog(BuildContext context, ActivityInstance instance) async {
+  if (instance.id == null) return false;
+  final validClock = RegExp(r'^\d{1,2}:\d{2}$');
+  String start = validClock.hasMatch(instance.timeStart.trim()) ? instance.timeStart.trim() : '08:00';
+  String end = validClock.hasMatch(instance.timeEnd.trim()) ? instance.timeEnd.trim() : '09:00';
+  bool saving = false;
+
+  TimeOfDay parseClock(String v) {
+    final parts = v.split(':');
+    final h = int.tryParse(parts.first) ?? 8;
+    final m = parts.length > 1 ? (int.tryParse(parts[1]) ?? 0) : 0;
+    return TimeOfDay(hour: h.clamp(0, 23), minute: m.clamp(0, 59));
+  }
+
+  final saved = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setDlgState) => AlertDialog(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+        title: const Row(
+          children: [
+            Icon(Icons.schedule_rounded, color: Color(0xFF002F6C)),
+            SizedBox(width: 8),
+            Expanded(child: Text('Definir / Ajustar Horario', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold))),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(instance.nombre, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF475569))),
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      final picked = await showTimePicker(context: ctx, initialTime: parseClock(start));
+                      if (picked != null) {
+                        setDlgState(() {
+                          start = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                        });
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Hora Inicio',
+                        prefixIcon: const Icon(Icons.play_arrow_rounded, size: 18, color: Color(0xFF002F6C)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(start, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: InkWell(
+                    onTap: () async {
+                      final picked = await showTimePicker(context: ctx, initialTime: parseClock(end));
+                      if (picked != null) {
+                        setDlgState(() {
+                          end = '${picked.hour.toString().padLeft(2, '0')}:${picked.minute.toString().padLeft(2, '0')}';
+                        });
+                      }
+                    },
+                    borderRadius: BorderRadius.circular(10),
+                    child: InputDecorator(
+                      decoration: InputDecoration(
+                        labelText: 'Hora Fin',
+                        prefixIcon: const Icon(Icons.stop_rounded, size: 18, color: Color(0xFF002F6C)),
+                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                      ),
+                      child: Text(end, style: const TextStyle(fontWeight: FontWeight.w700)),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(onPressed: saving ? null : () => Navigator.pop(ctx, false), child: const Text('Cancelar')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: const Color(0xFF002F6C), foregroundColor: Colors.white),
+            onPressed: saving
+                ? null
+                : () async {
+                    setDlgState(() => saving = true);
+                    await Provider.of<StandardWorkProvider>(ctx, listen: false).updateInstanceSchedule(
+                      instanceId: instance.id!,
+                      timeStart: start,
+                      timeEnd: end,
+                    );
+                    if (ctx.mounted) Navigator.pop(ctx, true);
+                  },
+            child: Text(saving ? 'Guardando...' : 'Guardar Horario'),
+          ),
+        ],
+      ),
+    ),
+  );
+  return saved == true;
 }
 

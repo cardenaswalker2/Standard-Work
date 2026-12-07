@@ -1307,11 +1307,13 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
       context: context,
       builder: (_) => ReprogrammingDialog(
         instance: inst,
-        onConfirm: (toDay, motivo) async {
+        onConfirm: (toDay, motivo, timeStart, timeEnd) async {
           final ok = await provider.requestReprogramming(
             instanceId: inst.id!,
             toDay: toDay,
             motivo: motivo,
+            timeStart: timeStart,
+            timeEnd: timeEnd,
           );
           if (context.mounted) {
             ScaffoldMessenger.of(context).showSnackBar(
@@ -1429,7 +1431,7 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
               const SizedBox(height: 16),
               const Divider(height: 1),
               const SizedBox(height: 12),
-              if (!inst.done)
+              if (!inst.done) ...[
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -1448,8 +1450,30 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                     ),
                   ),
-                )
-              else if (inst.id != null)
+                ),
+                if (inst.day >= DateTime.now().weekday) ...[
+                  const SizedBox(height: 8),
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () async {
+                        Navigator.pop(ctx);
+                        await showScheduleAdjustDialog(context, inst);
+                      },
+                      icon: const Icon(Icons.schedule_rounded, size: 18, color: _kSupNavy),
+                      label: const Text(
+                        'Definir / Ajustar Horario',
+                        style: TextStyle(fontWeight: FontWeight.w700, color: _kSupNavy),
+                      ),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 12),
+                        side: const BorderSide(color: _kSupBorder),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                    ),
+                  ),
+                ],
+              ] else if (inst.id != null)
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
@@ -1591,11 +1615,17 @@ class _SupervisorShellScreenState extends State<SupervisorShellScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: Text(
-                              '${_kSupDayNames[inst.day] ?? ""} · ${inst.timeStart}-${inst.timeEnd} · ${inst.area}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
+                            child: InkWell(
+                              onTap: (!inst.done && inst.day >= DateTime.now().weekday)
+                                  ? () => showScheduleAdjustDialog(context, inst)
+                                  : null,
+                              borderRadius: BorderRadius.circular(6),
+                              child: Text(
+                                '${_kSupDayNames[inst.day] ?? ""} · ${(inst.timeStart.isEmpty || inst.timeStart == "Sin hora" || inst.timeStart == "--:--") ? "Sin hora" : "${inst.timeStart}-${inst.timeEnd}"} · ${inst.area}',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontSize: 11, color: _kSupMuted, fontWeight: FontWeight.w600),
+                              ),
                             ),
                           ),
                           const SizedBox(width: 8),

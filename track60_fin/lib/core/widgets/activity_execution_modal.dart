@@ -4,6 +4,7 @@ import '../../data/models/app_models.dart';
 import '../../data/services/standard_work_provider.dart';
 import 'action_plan_dialog.dart';
 import 'activity_subtasks_modal.dart';
+import 'reprogramming_dialog.dart';
 
 class ActivityExecutionModal extends StatefulWidget {
   final ActivityInstance instance;
@@ -54,20 +55,10 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
     final provider = Provider.of<StandardWorkProvider>(context);
     final inst = provider.instances.where((i) => i.id == widget.instance.id).firstOrNull ?? widget.instance;
 
-    // Validación de plan de acción (siempre busca si hay plan asociado)
-    ProPlanModel? relatedPlan;
-    try {
-      relatedPlan = provider.proPlans.firstWhere(
-        (p) =>
-            p.activityInstanceId == inst.id ||
-            (p.activityId != null && p.activityId == inst.activityId) ||
-            (p.activityNombre != null && p.activityNombre == inst.nombre && p.plantId == inst.plantId),
-      );
-    } catch (_) {
-      relatedPlan = null;
-    }
-
-    final bool isPlanFulfilled = relatedPlan != null && (relatedPlan.estado == 'Cumplido' || relatedPlan.porcentajeAvance >= 1.0);
+    final relatedPlans = provider.proPlans.where((p) {
+      return p.activityInstanceId == inst.id || (p.activityId != null && p.activityId == inst.activityId);
+    }).toList();
+    final bool isPlanFulfilled = relatedPlans.any((p) => p.estado == 'Cumplido' || p.porcentajeAvance >= 1.0);
     final bool canComplete = !inst.planAccionObligatorio || isPlanFulfilled;
 
     return Container(
@@ -105,7 +96,30 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(inst.nombre, style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16, color: Color(0xFF002F6C))),
-                      Text('${inst.timeStart} - ${inst.timeEnd} · Área: ${inst.area}', style: TextStyle(fontSize: 12, color: Colors.grey.shade600)),
+                      InkWell(
+                        onTap: widget.isReadOnly
+                            ? null
+                            : () async {
+                                final ok = await showScheduleAdjustDialog(context, inst);
+                                if (ok && mounted) setState(() {});
+                              },
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                '${(inst.timeStart.isEmpty || inst.timeStart == "Sin hora" || inst.timeStart == "--:--") ? "Sin hora" : "${inst.timeStart} - ${inst.timeEnd}"} · Área: ${inst.area}',
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 12, color: Colors.grey.shade600),
+                              ),
+                            ),
+                            if (!widget.isReadOnly) ...[
+                              const SizedBox(width: 4),
+                              const Icon(Icons.edit_rounded, size: 13, color: Color(0xFF007AFF)),
+                            ],
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -210,65 +224,8 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                   ),
                   const SizedBox(height: 16),
 
-                  // 2. PLANES DE ACCIÓN ASOCIADOS
-                  if (inst.requierePlanAccion || inst.planAccionObligatorio) ...[
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          children: [
-                            const Text('2. Plan de Acción:', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13, color: Color(0xFF0F172A))),
-                            if (inst.planAccionObligatorio) ...[
-                              const SizedBox(width: 6),
-                              const Text('* Obligatorio', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 11)),
-                            ],
-                          ],
-                        ),
-                        TextButton.icon(
-                          onPressed: () async {
-                            final ok = await ActionPlanDialog.show(context: context, instance: inst);
-                            if (ok == true) setState(() {});
-                          },
-                          icon: const Icon(Icons.flag_outlined, size: 16),
-                          label: Text(relatedPlan == null ? 'Crear Plan' : 'Ver / Diligenciar', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
-                        ),
-                      ],
-                    ),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: isPlanFulfilled ? const Color(0xFFF0FDF4) : const Color(0xFFFEF2F2),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: isPlanFulfilled ? const Color(0xFFBBF7D0) : const Color(0xFFFECACA)),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(isPlanFulfilled ? Icons.check_circle_rounded : Icons.pending_actions_rounded, color: isPlanFulfilled ? const Color(0xFF16A34A) : const Color(0xFFDC2626)),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  relatedPlan != null ? relatedPlan.plan : 'Ningún plan registrado aún',
-                                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: isPlanFulfilled ? const Color(0xFF166534) : const Color(0xFF991B1B)),
-                                ),
-                                Text(
-                                  relatedPlan != null ? 'Estado: ${relatedPlan.estado} · ${(relatedPlan.porcentajeAvance * 100).toInt()}%' : 'Toca el botón para registrar compromisos y avances',
-                                  style: const TextStyle(fontSize: 11, color: Colors.grey),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-
-                  // 4. ACCESOS DIRECTOS VISIBLES: CHECKLIST DE SUBTAREAS + PLAN DE ACCIÓN
-                  if (inst.subtasksTotal > 0 || inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlan != null) ...[
+                  // 2. ACCESOS DIRECTOS VISIBLES: CHECKLIST DE SUBTAREAS + PLAN DE ACCIÓN
+                  if (inst.subtasksTotal > 0 || inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlans.isNotEmpty) ...[
                     Container(
                       padding: const EdgeInsets.all(14),
                       decoration: BoxDecoration(
@@ -337,38 +294,40 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                                     ),
                                   ),
                                 ),
-                              if (inst.subtasksTotal > 0 && (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlan != null))
+                              if (inst.subtasksTotal > 0 && (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlans.isNotEmpty))
                                 const SizedBox(width: 10),
-                              if (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlan != null)
+                              if (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlans.isNotEmpty)
                                 Expanded(
                                   child: SizedBox(
                                     height: 46,
                                     child: OutlinedButton.icon(
                                       style: OutlinedButton.styleFrom(
-                                        backgroundColor: isPlanFulfilled ? const Color(0xFFF0FDF4) : const Color(0xFFFFF7ED),
-                                        side: BorderSide(
-                                          color: isPlanFulfilled ? const Color(0xFF34C759) : const Color(0xFFF59E0B),
+                                        backgroundColor: const Color(0xFFFFF7ED),
+                                        side: const BorderSide(
+                                          color: Color(0xFFF59E0B),
                                           width: 1.4,
                                         ),
                                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                                         padding: const EdgeInsets.symmetric(horizontal: 10),
                                       ),
-                                      onPressed: () async {
-                                        final ok = await ActionPlanDialog.show(context: context, instance: inst);
-                                        if (ok == true) setState(() {});
-                                      },
-                                      icon: Icon(
-                                        isPlanFulfilled ? Icons.check_circle_rounded : Icons.flag_rounded,
+                                      onPressed: widget.isReadOnly
+                                          ? null
+                                          : () async {
+                                              final ok = await ActionPlanDialog.show(context: context, instance: inst);
+                                              if (ok == true) setState(() {});
+                                            },
+                                      icon: const Icon(
+                                        Icons.add_circle_outline_rounded,
                                         size: 18,
-                                        color: isPlanFulfilled ? const Color(0xFF16A34A) : const Color(0xFFD97706),
+                                        color: Color(0xFFD97706),
                                       ),
                                       label: Text(
-                                        relatedPlan == null ? 'Plan de Acción' : 'Ver Plan (${(relatedPlan.porcentajeAvance * 100).toInt()}%)',
+                                        relatedPlans.isEmpty ? 'Plan de Acción' : 'Nuevo Plan (${relatedPlans.length})',
                                         overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
+                                        style: const TextStyle(
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold,
-                                          color: isPlanFulfilled ? const Color(0xFF166534) : const Color(0xFFB45309),
+                                          color: Color(0xFFB45309),
                                         ),
                                       ),
                                     ),
@@ -380,6 +339,15 @@ class _ActivityExecutionModalState extends State<ActivityExecutionModal> {
                       ),
                     ),
                     const SizedBox(height: 16),
+                  ],
+
+                  if (inst.requierePlanAccion || inst.planAccionObligatorio || relatedPlans.isNotEmpty) ...[
+                    ActivityPlansHistorySection(
+                      instance: inst,
+                      isReadOnly: widget.isReadOnly,
+                      onChanged: () => setState(() {}),
+                    ),
+                    const SizedBox(height: 12),
                   ],
 
                   // ALERTA DE REQUISITOS PENDIENTES
