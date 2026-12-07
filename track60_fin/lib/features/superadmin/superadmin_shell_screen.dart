@@ -4850,6 +4850,37 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
       return;
     }
 
+    if (_sugerirHorario) {
+      final sMin = parseClockMinutes(_horaIniCtrl.text);
+      final eMin = parseClockMinutes(_horaFinCtrl.text);
+      if (sMin != null && eMin != null && sMin >= eMin) {
+        setState(() {
+          _wizardStep = 1;
+          _formError = 'La Hora Fin debe ser posterior a la Hora Inicio.';
+        });
+        return;
+      }
+      final allInst = Provider.of<StandardWorkProvider>(context, listen: false).instances;
+      final conflict = findScheduleConflict(
+        allInstances: allInst,
+        days: _selectedDays.toList(),
+        timeStart: _horaIniCtrl.text.trim(),
+        timeEnd: _horaFinCtrl.text.trim(),
+        userId: _targetUserId,
+        plantId: _targetPlanta,
+        excludeActivityId: widget.editingActivity?.activityId,
+      );
+      if (conflict != null) {
+        const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+        setState(() {
+          _wizardStep = 1;
+          _formError =
+              'Cruce de horario el ${dayNames[conflict.day] ?? "día"}: ya existe "${conflict.existing.nombre}" (${conflict.existing.timeStart}-${conflict.existing.timeEnd}).';
+        });
+        return;
+      }
+    }
+
     setState(() {
       _isSaving = true;
       _formError = null;
@@ -5443,6 +5474,48 @@ class _SuperAdminCorporateDispatchFormState extends State<_SuperAdminCorporateDi
                         ),
                       ),
                     ],
+                  ),
+                  Builder(
+                    builder: (bCtx) {
+                      final allInst = bCtx.watch<StandardWorkProvider>().instances;
+                      final sMin = parseClockMinutes(_horaIniCtrl.text);
+                      final eMin = parseClockMinutes(_horaFinCtrl.text);
+                      final badRange = sMin != null && eMin != null && sMin >= eMin;
+                      final conflict = badRange
+                          ? null
+                          : findScheduleConflict(
+                              allInstances: allInst,
+                              days: _selectedDays.toList(),
+                              timeStart: _horaIniCtrl.text.trim(),
+                              timeEnd: _horaFinCtrl.text.trim(),
+                              userId: _targetUserId,
+                              plantId: _targetPlanta,
+                              excludeActivityId: widget.editingActivity?.activityId,
+                            );
+                      if (!badRange && conflict == null) return const SizedBox.shrink();
+                      const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+                      final msg = badRange
+                          ? 'La Hora Fin debe ser posterior a la Hora Inicio.'
+                          : 'Cruce el ${dayNames[conflict!.day] ?? "día"}: ya existe "${conflict.existing.nombre}" (${conflict.existing.timeStart}-${conflict.existing.timeEnd}).';
+                      return Container(
+                        margin: const EdgeInsets.only(top: 10),
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFFEF2F2),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: const Color(0xFFFCA5A5)),
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(msg, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B))),
+                            ),
+                          ],
+                        ),
+                      );
+                    },
                   ),
                   ],
                   const SizedBox(height: 10),

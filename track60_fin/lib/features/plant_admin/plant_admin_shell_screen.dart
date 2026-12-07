@@ -2577,6 +2577,38 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
         : basePlanCriteria;
     final effectiveSubtasks = isMeetingMode ? <ActivitySubtaskModel>[] : _subtasks;
 
+    if (_sugerirHorario) {
+      final sMin = parseClockMinutes(_horaIniCtrl.text);
+      final eMin = parseClockMinutes(_horaFinCtrl.text);
+      if (sMin != null && eMin != null && sMin >= eMin) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(backgroundColor: Color(0xFFDC2626), content: Text('La Hora Fin debe ser posterior a la Hora Inicio.')),
+        );
+        return false;
+      }
+      final conflict = findScheduleConflict(
+        allInstances: provider.instances,
+        days: _selectedDays.toList(),
+        timeStart: _horaIniCtrl.text.trim(),
+        timeEnd: _horaFinCtrl.text.trim(),
+        userId: _selectedOperatorId,
+        plantId: provider.currentUser?.plantId,
+        excludeActivityId: _editingActivity?.activityId,
+      );
+      if (conflict != null) {
+        const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            backgroundColor: const Color(0xFFDC2626),
+            content: Text(
+              '⚠️ Cruce el ${dayNames[conflict.day] ?? "día"}: ya existe "${conflict.existing.nombre}" (${conflict.existing.timeStart}-${conflict.existing.timeEnd}).',
+            ),
+          ),
+        );
+        return false;
+      }
+    }
+
     if (_editingActivity != null) {
       await provider.updateActivityGroup(
         activityId: _editingActivity!.activityId,
@@ -2954,6 +2986,47 @@ class _PlantAdminActivityCreatorTabState extends State<_PlantAdminActivityCreato
                                 ),
                               ),
                             ],
+                          ),
+                          Builder(
+                            builder: (_) {
+                              final sMin = parseClockMinutes(_horaIniCtrl.text);
+                              final eMin = parseClockMinutes(_horaFinCtrl.text);
+                              final badRange = sMin != null && eMin != null && sMin >= eMin;
+                              final conflict = badRange
+                                  ? null
+                                  : findScheduleConflict(
+                                      allInstances: provider.instances,
+                                      days: _selectedDays.toList(),
+                                      timeStart: _horaIniCtrl.text.trim(),
+                                      timeEnd: _horaFinCtrl.text.trim(),
+                                      userId: _selectedOperatorId,
+                                      plantId: provider.currentUser?.plantId,
+                                      excludeActivityId: _editingActivity?.activityId,
+                                    );
+                              if (!badRange && conflict == null) return const SizedBox.shrink();
+                              const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+                              final msg = badRange
+                                  ? 'La Hora Fin debe ser posterior a la Hora Inicio.'
+                                  : 'Cruce el ${dayNames[conflict!.day] ?? "día"}: ya existe "${conflict.existing.nombre}" (${conflict.existing.timeStart}-${conflict.existing.timeEnd}).';
+                              return Container(
+                                margin: const EdgeInsets.only(top: 10),
+                                padding: const EdgeInsets.all(10),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFFEF2F2),
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: const Color(0xFFFCA5A5)),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: Text(msg, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B))),
+                                    ),
+                                  ],
+                                ),
+                              );
+                            },
                           ),
                           ],
                           const SizedBox(height: 10),

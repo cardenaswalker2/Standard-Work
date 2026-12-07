@@ -3,6 +3,59 @@ import 'package:provider/provider.dart';
 import '../../data/models/app_models.dart';
 import '../../data/services/standard_work_provider.dart';
 
+class ScheduleConflict {
+  final ActivityInstance existing;
+  final int day;
+  const ScheduleConflict({required this.existing, required this.day});
+}
+
+int? parseClockMinutes(String value) {
+  final v = value.trim();
+  if (v.isEmpty || v == 'Sin hora' || v == '--:--') return null;
+  final parts = v.split(':');
+  if (parts.length != 2) return null;
+  final h = int.tryParse(parts[0]);
+  final m = int.tryParse(parts[1]);
+  if (h == null || m == null || h < 0 || h > 23 || m < 0 || m > 59) return null;
+  return h * 60 + m;
+}
+
+/// Detecta si el rango [timeStart, timeEnd) en alguno de los [days] se traslapa con una actividad existente.
+ScheduleConflict? findScheduleConflict({
+  required List<ActivityInstance> allInstances,
+  required List<int> days,
+  required String timeStart,
+  required String timeEnd,
+  String? userId,
+  String? plantId,
+  int? excludeInstanceId,
+  int? excludeActivityId,
+}) {
+  final newStart = parseClockMinutes(timeStart);
+  final newEnd = parseClockMinutes(timeEnd);
+  if (newStart == null || newEnd == null || newStart >= newEnd) return null;
+
+  for (final inst in allInstances) {
+    if (excludeInstanceId != null && inst.id == excludeInstanceId) continue;
+    if (excludeActivityId != null && inst.activityId == excludeActivityId) continue;
+    if (!days.contains(inst.day)) continue;
+    if (userId != null && userId.isNotEmpty && userId != 'ALL' && userId != 'UNASSIGNED') {
+      if (inst.userId != userId && inst.userId != 'ALL') continue;
+    }
+    if (plantId != null && plantId.isNotEmpty && plantId != 'ALL') {
+      if (inst.plantId != plantId && inst.plantId != 'ALL') continue;
+    }
+    final exStart = parseClockMinutes(inst.timeStart);
+    final exEnd = parseClockMinutes(inst.timeEnd);
+    if (exStart == null || exEnd == null || exStart >= exEnd) continue;
+
+    if (newStart < exEnd && exStart < newEnd) {
+      return ScheduleConflict(existing: inst, day: inst.day);
+    }
+  }
+  return null;
+}
+
 class ReprogrammingDialog extends StatefulWidget {
   final ActivityInstance instance;
   final Function(int toDay, String motivo, String timeStart, String timeEnd) onConfirm;
@@ -225,7 +278,52 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
                   ),
                 ],
               ),
-              const SizedBox(height: 16),
+                  const SizedBox(height: 16),
+              Builder(
+                builder: (ctx) {
+                  final provider = Provider.of<StandardWorkProvider>(ctx, listen: false);
+                  final sMin = parseClockMinutes(_timeStart);
+                  final eMin = parseClockMinutes(_timeEnd);
+                  final invalidRange = sMin != null && eMin != null && sMin >= eMin;
+                  final conflict = invalidRange
+                      ? null
+                      : findScheduleConflict(
+                          allInstances: provider.instances,
+                          days: [_selectedTargetDay],
+                          timeStart: _timeStart,
+                          timeEnd: _timeEnd,
+                          userId: widget.instance.userId,
+                          plantId: widget.instance.plantId,
+                          excludeInstanceId: widget.instance.id,
+                        );
+                  if (!invalidRange && conflict == null) return const SizedBox.shrink();
+                  const dayNames = {1: 'Lunes', 2: 'Martes', 3: 'Miércoles', 4: 'Jueves', 5: 'Viernes', 6: 'Sábado'};
+                  final msg = invalidRange
+                      ? 'La Hora Fin debe ser posterior a la Hora Inicio.'
+                      : 'Cruce el ${dayNames[conflict!.day] ?? "día"}: ya tienes "${conflict.existing.nombre}" (${conflict.existing.timeStart} - ${conflict.existing.timeEnd}).';
+                  return Container(
+                    margin: const EdgeInsets.only(bottom: 12),
+                    padding: const EdgeInsets.all(10),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFFEF2F2),
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: const Color(0xFFFCA5A5)),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.warning_amber_rounded, size: 18, color: Color(0xFFDC2626)),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            msg,
+                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B)),
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
               const Text(
                 'Motivo (opcional):',
                 style: TextStyle(fontSize: 13, fontWeight: FontWeight.bold, color: Color(0xFF1E293B)),
@@ -260,6 +358,20 @@ class _ReprogrammingDialogState extends State<ReprogrammingDialog> {
         ),
         ElevatedButton(
           onPressed: () {
+            final provider = Provider.of<StandardWorkProvider>(context, listen: false);
+            final sMin = parseClockMinutes(_timeStart);
+            final eMin = parseClockMinutes(_timeEnd);
+            if (sMin != null && eMin != null && sMin >= eMin) return;
+            final conflict = findScheduleConflict(
+              allInstances: provider.instances,
+              days: [_selectedTargetDay],
+              timeStart: _timeStart,
+              timeEnd: _timeEnd,
+              userId: widget.instance.userId,
+              plantId: widget.instance.plantId,
+              excludeInstanceId: widget.instance.id,
+            );
+            if (conflict != null) return;
             if (_formKey.currentState!.validate()) {
               final motivo = _motivoController.text.trim();
               widget.onConfirm(
@@ -363,6 +475,50 @@ Future<bool> showScheduleAdjustDialog(BuildContext context, ActivityInstance ins
                 ),
               ],
             ),
+            Builder(
+              builder: (bCtx) {
+                final provider = Provider.of<StandardWorkProvider>(bCtx, listen: false);
+                final sMin = parseClockMinutes(start);
+                final eMin = parseClockMinutes(end);
+                final invalidRange = sMin != null && eMin != null && sMin >= eMin;
+                final conflict = invalidRange
+                    ? null
+                    : findScheduleConflict(
+                        allInstances: provider.instances,
+                        days: [instance.day],
+                        timeStart: start,
+                        timeEnd: end,
+                        userId: instance.userId,
+                        plantId: instance.plantId,
+                        excludeInstanceId: instance.id,
+                      );
+                if (!invalidRange && conflict == null) return const SizedBox.shrink();
+                final msg = invalidRange
+                    ? 'La Hora Fin debe ser mayor a la Hora Inicio.'
+                    : 'Cruce de horario: ya existe "${conflict!.existing.nombre}" (${conflict.existing.timeStart} - ${conflict.existing.timeEnd}).';
+                return Container(
+                  margin: const EdgeInsets.only(top: 12),
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFCA5A5)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, size: 17, color: Color(0xFFDC2626)),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          msg,
+                          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Color(0xFF991B1B)),
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
           ],
         ),
         actions: [
@@ -372,8 +528,22 @@ Future<bool> showScheduleAdjustDialog(BuildContext context, ActivityInstance ins
             onPressed: saving
                 ? null
                 : () async {
+                    final provider = Provider.of<StandardWorkProvider>(ctx, listen: false);
+                    final sMin = parseClockMinutes(start);
+                    final eMin = parseClockMinutes(end);
+                    if (sMin != null && eMin != null && sMin >= eMin) return;
+                    final conflict = findScheduleConflict(
+                      allInstances: provider.instances,
+                      days: [instance.day],
+                      timeStart: start,
+                      timeEnd: end,
+                      userId: instance.userId,
+                      plantId: instance.plantId,
+                      excludeInstanceId: instance.id,
+                    );
+                    if (conflict != null) return;
                     setDlgState(() => saving = true);
-                    await Provider.of<StandardWorkProvider>(ctx, listen: false).updateInstanceSchedule(
+                    await provider.updateInstanceSchedule(
                       instanceId: instance.id!,
                       timeStart: start,
                       timeEnd: end,
